@@ -2,6 +2,8 @@
 
 import pathlib
 
+import pytest
+
 from zkzk_shared.infrastructure.import_rules import layer_violations, stdlib_violations
 
 PKG = pathlib.Path(__file__).resolve().parents[1] / "src" / "zkzk_shared"
@@ -49,3 +51,13 @@ def test_scanner_allows_inward_imports(tmp_path):
         {"infrastructure/c.py": "from ..domain import d\nimport pkg.application\n"},
     )
     assert layer_violations(pkg, LAYERS) == []
+
+
+def test_scanner_rejects_a_missing_package(tmp_path):
+    # A wrong path must fail loudly, not scan nothing and report no violations.
+    (tmp_path / "not_a_package").mkdir()  # a folder without __init__.py
+    for path in (tmp_path / "missing", tmp_path / "not_a_package"):
+        with pytest.raises(FileNotFoundError):
+            stdlib_violations(path, frozenset({"pkg"}))
+        with pytest.raises(FileNotFoundError):
+            layer_violations(path, LAYERS)

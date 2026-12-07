@@ -50,6 +50,9 @@ def _imported_names(path: Path, package_dir: Path) -> set[str]:
 
 
 def _python_files(package_dir: Path) -> list[Path]:
+    # A wrong path must fail loudly: scanning nothing would report no violations.
+    if not (package_dir / "__init__.py").is_file():
+        raise FileNotFoundError(f"{package_dir} is not a package: no __init__.py")
     return sorted(package_dir.rglob("*.py"))
 
 
