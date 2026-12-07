@@ -176,7 +176,7 @@ Break VMs on purpose, record the correct trace (observe → probe → fix → ve
 
 ### 7.3 Model and release
 
-Qwen3 (0.6B, 1.7B, 4B measured), QLoRA with Unsloth on the RTX 5050, GGUF Q4_K_M, `llama-server` as a systemd service on `127.0.0.1:8080`, the `ai` CLI, a Debian 13 ISO via live-build, publish on GitHub and Hugging Face. Details in CLAUDE.md §6–7.
+A small open model chosen in Phase 6 by measurement (candidates in CLAUDE.md §6: Qwen3.5 2B, Granite 4.2 3B, Gemma 4 E2B, Ministral 3 3B; baseline Qwen3 1.7B), QLoRA or 16-bit LoRA with Unsloth on the RTX 5050, GGUF Q4_K_M, `llama-server` as a systemd service on `127.0.0.1:8080`, the `ai` CLI, a Debian 13 ISO via live-build, publish on GitHub and Hugging Face. Details in CLAUDE.md §6–7.
 
 ## 8. Phases
 
@@ -191,8 +191,8 @@ Every phase starts with a short discussion of its open questions and ends with Z
 | 2 | Fault catalog | One JSON file per fault, plus the catalog doc | ~100 faults planned across categories; each has inject, symptom, fix, check | Categories and counts; how variants are made; train/benchmark split |
 | 3 | Observe tools | Read-only collectors with output size limits | Run on the dev machine and in a VM; output fits the context budget | Context budget per tool; which commands per category |
 | 4 | Fault injection in VMs | One command: fresh VM → inject → check symptom → reset | Every catalog fault reproducible from a clean VM | VM tool (QEMU/KVM + libvirt, Vagrant, Incus); base image; reset method |
-| 5 | Traces → dataset + benchmark | Dataset (train/held-out) and benchmark runner | Held-out set never seen in training; generic Qwen3 baseline scored | Who writes the traces (scripted, by hand, or a larger local model checked in the VM) |
-| 6 | Fine-tune and evaluate | GGUF Q4_K_M models; eval report | Measured on an 8 GB CPU-only machine: speed and faults solved | 1.7B or 4B (CLAUDE.md §11); hyperparameters after the first run |
+| 5 | Traces → dataset + benchmark | Dataset (train/held-out) and benchmark runner | Held-out set never seen in training; generic-model baseline scored | Who writes the traces (scripted, by hand, or a larger local model checked in the VM) |
+| 6 | Fine-tune and evaluate | GGUF Q4_K_M models; eval report | Measured on an 8 GB CPU-only machine: speed and faults solved | Which candidate (CLAUDE.md §6, §11); hyperparameters after the first run |
 | 7 | Package | `ai` CLI, llama-server systemd unit, Debian 13 ISO, install on existing distros | ISO boots in a VM and fixes a held-out fault | How `zkzk_shared` ships with the CLI (vendored or a .deb); install method on other distros |
 | 8 | Publish | GitHub release, Hugging Face model + dataset + benchmark, docs (md, pdf, docx), Colab guide | Someone else can reproduce the benchmark from the docs | Tag naming (see §11); Hugging Face names |
 | 9 | Move v1 into `v1/` | `git mv`; v1 imports from `zkzk_shared`; v1 `LICENSE`; root readme; links point to the `v1` tag | v1's 85 tests pass from `v1/`; `cli.sh`, `install.sh`, Docker still work | Whether Zkaria or Claude makes the v1 commits |

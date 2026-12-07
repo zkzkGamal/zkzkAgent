@@ -27,12 +27,12 @@ A small, local AI that lives inside Linux and **traces and fixes problems on the
 
 ## 2. Principles (non-negotiable)
 
-- **Open source, free for all.** Not for sale. Code: Apache 2.0 (matches Qwen3's license).
+- **Open source, free for all.** Not for sale. Code: Apache 2.0 (the same license as every candidate model, §6).
 - **Fully offline. Zero telemetry.** No network calls except explicit, user-initiated ones.
 - **Runs on weak hardware:** minimum **8 GB RAM, CPU only**. Test on that, not on the dev GPU.
 - **Teaches while it fixes:** every action comes with a short "why".
 - **Safety first:** never break a user's only machine.
-- **Language:** English for data, prompts and docs. (Qwen3 already handles Chinese; Arabic is not a priority.)
+- **Language:** English for data, prompts and docs. Arabic is not a priority.
 - **Runtime is standard library only:** the v2 runtime (`v2/src/linux_ai/`) and `shared/` import nothing outside the Python standard library and `zkzk_shared`. Dev tooling (data engine, training, benchmark) may have dependencies.
 
 ## 3. Hardware
@@ -78,16 +78,16 @@ The tier of a command comes from `zkzk_shared.domain.command_policy`, never from
 
 ## 6. Model
 
-- Base: **Qwen3** small. Candidates: **1.7B** (default, ~1.1 GB at Q4) vs **4B** (~2.5 GB at Q4). Also try 0.6B.
-- Method: **QLoRA via Unsloth** on the RTX 5050. Starting knobs: `r=16`, `max_seq_length=2048`, batch 2, grad accum 4, lr 2e-4, 2 epochs, `adamw_8bit`. On OOM: `max_seq_length=1024` or `r=8`.
+- Base: a **small open model, chosen in Phase 6 by measurement** (speed and faults solved on an 8 GB CPU-only laptop). Candidates, all Apache-2.0: **Qwen3.5 2B**, **Granite 4.2 3B**, **Gemma 4 E2B**, **Ministral 3 3B**; baseline **Qwen3 1.7B** (Phase 1 design D1).
+- Method: **QLoRA via Unsloth** on the RTX 5050, or 16-bit LoRA where Unsloth advises it (Qwen3.5). Starting knobs: `r=16`, `max_seq_length=2048`, batch 2, grad accum 4, lr 2e-4, 2 epochs, `adamw_8bit`. On OOM: `max_seq_length=1024` or `r=8`.
 - **Do not modify the model architecture** (breaks pretrained weights). Tune only: size, quantization, context length, chat template.
-- Output contract: the model replies with strict JSON, e.g. `{"cmd": "..."}` or `{"answer": "..."}` (final tool schema still to be defined, see §11).
+- Output contract: one strict JSON reply per turn (`step`, `why`, then the action), enforced by llama-server's JSON schema. Defined in Phase 1: `v2/docs/tool-schema.md`.
 - Export: **GGUF Q4_K_M**.
 
 ## 7. Release pipeline
 
-1. Fine-tune Qwen3 (QLoRA, RTX 5050)
-2. Export GGUF Q4 (~1.1 GB for 1.7B)
+1. Fine-tune the chosen model (QLoRA or 16-bit LoRA, RTX 5050)
+2. Export GGUF Q4_K_M
 3. `llama-server` (llama.cpp, built static: `-DBUILD_SHARED_LIBS=OFF`) as a **systemd service** on `127.0.0.1:8080` + `ai` CLI, also installed as `linux-ai` (Python stdlib only, asks before running any command, strips `<think>` blocks)
 4. **Debian 13 ISO via live-build** (model at `/usr/share/linux-ai/model.gguf`, service enabled by hook)
 5. Publish: code on **GitHub**; model, dataset and benchmark on **Hugging Face**; docs
@@ -139,9 +139,9 @@ grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --incl
 
 ## 11. Open questions
 
-- **Model size:** 1.7B or 4B? → Measure both on an 8 GB CPU-only laptop; pick by response speed and accuracy.
+- **Model:** which candidate (§6)? → Measure each on an 8 GB CPU-only laptop in Phase 6; pick by response speed and faults solved.
 - **Base distro:** default Debian 13 via live-build (not final).
-- **Tool schema:** exact tools and JSON format the agent emits. **Define this first**; everything else builds on it.
+- **Tool schema:** defined in Phase 1: [plan/2026-12-07-phase-1-tool-schema-design.md](plan/2026-12-07-phase-1-tool-schema-design.md).
 - **Fault list:** full catalog of faults for the VMs.
 
 ## 12. Next steps (in order)

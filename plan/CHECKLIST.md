@@ -33,12 +33,12 @@ Plan: [2026-12-07-phase-0-foundations.md](2026-12-07-phase-0-foundations.md) · 
 ## NEXT: Phase 1, Tool set and JSON reply format
 
 Decide first:
-- [ ] Which tools, one or more for each loop step (observe, hypothesize, probe, snapshot, fix, verify)
-- [ ] The reply shape (`{"cmd": ...}`, `{"answer": ...}`, ...) and where the "why" goes
-- [ ] Strict or lenient parsing; does v1's `safe_json_parse` move into `shared/`?
+- [x] Which tools, one or more for each loop step (observe, hypothesize, probe, snapshot, fix, verify) → [Phase 1 design](2026-12-07-phase-1-tool-schema-design.md) D3, D5, §6
+- [x] The reply shape (`{"cmd": ...}`, `{"answer": ...}`, ...) and where the "why" goes → D2, D4, D6, D8, §7
+- [x] Strict or lenient parsing; does v1's `safe_json_parse` move into `shared/`? → strict (D7, D9, §10); it stays in v1 (D10)
 
 Build:
-- [ ] Write the Phase 1 implementation plan
+- [x] Write the Phase 1 implementation plan → [2026-12-07-phase-1-tool-schema.md](2026-12-07-phase-1-tool-schema.md)
 - [ ] `v2/docs/tool-schema.md`
 - [ ] Domain types and the reply parser, with tests
 
@@ -92,19 +92,19 @@ Build:
 - [ ] Write the Phase 5 implementation plan
 - [ ] Trace recorder
 - [ ] Dataset (train / held-out) and the benchmark runner
-- [ ] Generic Qwen3 baseline score
+- [ ] Generic-model baseline score
 
 Done when: the held-out set was never seen in training, and the baseline is scored.
 
 ## Phase 6, Fine-tune and evaluate
 
 Decide first:
-- [ ] 1.7B or 4B (0.6B too), chosen from measured numbers
+- [ ] Which candidate (Qwen3.5 2B, Granite 4.2 3B, Gemma 4 E2B, Ministral 3 3B; baseline Qwen3 1.7B), chosen from measured numbers
 - [ ] Hyperparameters after the first run (start from CLAUDE.md §6)
 
 Build:
 - [ ] Write the Phase 6 implementation plan
-- [ ] QLoRA with Unsloth on the RTX 5050 (PyTorch on CUDA 12.8+)
+- [ ] QLoRA (or 16-bit LoRA where Unsloth advises it) with Unsloth on the RTX 5050 (PyTorch on CUDA 12.8+)
 - [ ] Export GGUF Q4_K_M
 - [ ] Evaluate on an 8 GB, CPU-only machine: speed and faults solved
 

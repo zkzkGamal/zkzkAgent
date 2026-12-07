@@ -47,9 +47,9 @@
 
   <!-- Row 1 -->
   <!-- Phase 0 -->
-  <rect class="repo" x="60" y="190" width="272" height="205" rx="10" stroke="#ffffff" stroke-width="3"/>
-  <rect x="268" y="200" width="52" height="22" rx="11" fill="#ffffff"/>
-  <text class="now" x="294" y="216" text-anchor="middle">NOW</text>
+  <rect class="repo" x="60" y="190" width="272" height="205" rx="10"/>
+  <rect x="256" y="200" width="64" height="22" rx="11" fill="#ffffff" fill-opacity="0.55"/>
+  <text class="now" x="288" y="216" text-anchor="middle">DONE</text>
   <text class="pn" x="76" y="216">PHASE 0</text>
   <text class="ti" x="76" y="240">Foundations</text>
   <text class="tx" x="76" y="266">plan + CLAUDE.md in git</text>
@@ -60,7 +60,9 @@
   <text class="dx" x="76" y="368">nothing new: this design</text>
 
   <!-- Phase 1 -->
-  <rect class="run" x="362" y="190" width="272" height="205" rx="10"/>
+  <rect class="run" x="362" y="190" width="272" height="205" rx="10" stroke="#ffffff" stroke-width="3"/>
+  <rect x="570" y="200" width="52" height="22" rx="11" fill="#ffffff"/>
+  <text class="now" x="596" y="216" text-anchor="middle">NOW</text>
   <text class="pn" x="378" y="216">PHASE 1</text>
   <text class="ti" x="378" y="240">Tool set + JSON reply</text>
   <text class="tx" x="378" y="266">a tool for each loop step</text>
@@ -114,7 +116,7 @@
   <text class="ti" x="76" y="520">Traces and benchmark</text>
   <text class="tx" x="76" y="546">a correct trace per fault</text>
   <text class="tx" x="76" y="568">dataset + held-out benchmark</text>
-  <text class="tx" x="76" y="590">generic Qwen3 baseline</text>
+  <text class="tx" x="76" y="590">generic-model baseline</text>
   <line class="div" x1="76" y1="606" x2="316" y2="606"/>
   <text class="dh" x="76" y="628">Decide first</text>
   <text class="dx" x="76" y="648">who writes the traces</text>
@@ -123,12 +125,12 @@
   <rect class="rel" x="362" y="470" width="272" height="205" rx="10"/>
   <text class="pn" x="378" y="496">PHASE 6</text>
   <text class="ti" x="378" y="520">Fine-tune + evaluate</text>
-  <text class="tx" x="378" y="546">QLoRA (Unsloth), RTX 5050</text>
-  <text class="tx" x="378" y="568">0.6B · 1.7B · 4B → GGUF Q4</text>
+  <text class="tx" x="378" y="546">(Q)LoRA (Unsloth), RTX 5050</text>
+  <text class="tx" x="378" y="568">5 candidates → GGUF Q4</text>
   <text class="tx" x="378" y="590">measured on 8 GB, CPU only</text>
   <line class="div" x1="378" y1="606" x2="618" y2="606"/>
   <text class="dh" x="378" y="628">Decide first</text>
-  <text class="dx" x="378" y="648">1.7B or 4B, from the numbers</text>
+  <text class="dx" x="378" y="648">which model, from the numbers</text>
 
   <!-- Phase 7 -->
   <rect class="rel" x="664" y="470" width="272" height="205" rx="10"/>
