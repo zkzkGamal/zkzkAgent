@@ -1,0 +1,110 @@
+# CI for Linux AI (v2), the shared package and the frozen v1 (CLAUDE.md §10).
+# Actions are pinned to full commit SHAs; Dependabot (.github/dependabot.yml) bumps them.
+# Python packages are pinned with hashes in .github/requirements/*.txt (pip-compile).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  shared-and-v2:
+    name: shared + v2 tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --require-hashes -r .github/requirements/test.txt
+      - name: shared tests
+        run: python -m pytest -q
+        working-directory: shared
+      - name: v2 tests
+        run: python -m pytest -q
+        working-directory: v2
+
+  v1-tests:
+    name: v1 tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10"
+      - run: python -m pip install --require-hashes -r .github/requirements/v1-tests.txt
+      - run: python -m pytest tests -q
+
+  security:
+    name: security checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10"
+      - run: python -m pip install --require-hashes -r .github/requirements/security.txt
+      # grep exits 1 when nothing matches, 2 on an error: an error must fail the check, not pass it.
+      - name: No unexpected network code
+        run: |
+          status=0
+          hits=$(grep -rnE "https?://|socket\.|requests\.|urllib" shared/src v2/src --include=*.py) || status=$?
+          if [ "$status" -gt 1 ]; then echo "::error::grep failed"; exit 1; fi
+          hits=$(printf '%s\n' "$hits" | grep -v "127.0.0.1" || true)
+          if [ -n "$hits" ]; then
+            echo "$hits"
+            echo "::error::Unexpected network code in shared/src or v2/src (CLAUDE.md §10)"
+            exit 1
+          fi
+      - name: bandit
+        run: bandit -r shared/src v2/src
+      - name: semgrep
+        run: semgrep scan --config p/python --metrics=off --error shared/src v2/src
+      - name: zizmor
+        run: zizmor --offline .github/workflows/ .github/dependabot.yml
+      - name: No hidden Unicode in text files
+        run: |
+          status=0
+          grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
+          if [ "$status" -eq 0 ]; then echo "::error::Hidden Unicode characters (CLAUDE.md §10)"; exit 1; fi
+          if [ "$status" -gt 1 ]; then echo "::error::grep failed"; exit 1; fi
+
+  v1-untouched:
+    name: v1 untouched
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: No v1 file changed since 3df38ae (tag v1), until Phase 9
+        run: |
+          files=$(git diff --name-only 3df38ae HEAD)  # fails the step if 3df38ae is missing
+          changed=$(printf '%s\n' "$files" | grep -vE '^(CLAUDE\.md$|\.gitignore$|plan/|shared/|v2/|\.github/|scripts/|$)' || true)
+          if [ -n "$changed" ]; then
+            echo "::error::v1 files changed before Phase 9:"
+            echo "$changed"
+            exit 1
+          fi

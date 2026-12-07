@@ -1,0 +1,162 @@
+# Linux AI (v2): Checklist
+
+Goal: a small local AI that finds and fixes problems on a Linux machine by itself, explains each step, and proves it with a published benchmark.
+
+- Design: [2026-12-07-linux-ai-v2-design.md](2026-12-07-linux-ai-v2-design.md)
+- Roadmap: [diagrams/04-roadmap.svg](diagrams/04-roadmap.svg)
+- How every step runs: [diagrams/05-how-a-step-runs.svg](diagrams/05-how-a-step-runs.svg)
+
+Work top to bottom. Every box is one step: Claude proposes it, Zkaria says OK, Claude builds and tests it on the phase branch, Zkaria says OK, Claude commits. Nobody pushes except Zkaria.
+
+---
+
+## Phase 0, Foundations: done on the branch, merge pending
+
+Plan: [2026-12-07-phase-0-foundations.md](2026-12-07-phase-0-foundations.md) · Branch: `v2-phase-0-foundations`
+
+- [x] 1. Branch, plan files and CLAUDE.md in git, tag `v1` on `3df38ae`
+- [x] 2. `shared/` package: DDD layers, import-rule checks (stdlib only, layers point inward)
+- [x] 3. `strip_think_tags` in `shared/`, with the stray `</think>` fix
+- [x] 4. Command safety policy in `shared/`: three tiers (pure `domain/` rules + a disk adapter in `infrastructure/`), `parity OK` against v1's gate
+- [x] 5. `v2/` skeleton: `ai --version` prints `ai 0.0.1` (also installed as `linux-ai`)
+- [x] 6. CI: shared + v2 tests (3.10, 3.13), v1 tests, security checks (with zizmor), v1-untouched check; Dependabot; `scripts/check.sh`; dry-run locally
+- [x] 7. Wrap-up: every suite green, no v1 file changed; import rules fail loudly on a wrong path
+
+**After Phase 0** (pull request flow, decided 2026-12-07):
+- [ ] Claude: final self-review of the branch, fixes with Zkaria's OK
+- [ ] Claude: push `v2-phase-0-foundations` and tag `v1`, open the pull request, watch CI (a failing job is a new step, with Zkaria's OK)
+- [ ] Zkaria: review and merge the pull request (Claude never merges)
+- [ ] Zkaria: protect `main` in Settings → Branches, requiring the CI checks, after the first green run
+
+---
+
+## NEXT: Phase 1, Tool set and JSON reply format
+
+Decide first:
+- [ ] Which tools, one or more for each loop step (observe, hypothesize, probe, snapshot, fix, verify)
+- [ ] The reply shape (`{"cmd": ...}`, `{"answer": ...}`, ...) and where the "why" goes
+- [ ] Strict or lenient parsing; does v1's `safe_json_parse` move into `shared/`?
+
+Build:
+- [ ] Write the Phase 1 implementation plan
+- [ ] `v2/docs/tool-schema.md`
+- [ ] Domain types and the reply parser, with tests
+
+Done when: every board step maps to a tool, and the parser rejects bad replies.
+
+## Phase 2, Fault catalog
+
+Decide first:
+- [ ] Categories and how many faults in each (~100 in total)
+- [ ] How variants of one fault are made
+- [ ] How faults are split between training and benchmark (benchmark faults never in training)
+
+Build:
+- [ ] Write the Phase 2 implementation plan
+- [ ] One JSON file per fault: inject, symptom, fix, check
+- [ ] Catalog doc in `v2/docs/`
+
+Done when: every fault has inject, symptom, fix and check, and the split is written down.
+
+## Phase 3, Observe tools
+
+Decide first:
+- [ ] Context budget per tool (the model has ~2,048 tokens)
+- [ ] Which commands for each fault category; the read-only rules they need in the policy (subcommands like `systemctl status` vs `systemctl restart`, options like `journalctl --vacuum-size`)
+
+Build:
+- [ ] Write the Phase 3 implementation plan
+- [ ] Read-only collectors with output size limits
+- [ ] v2's read-only policy rules, with tests for the write forms they must reject. Never reuse `V1_POLICY`: its READ_ONLY tier runs `mkdir`, `date -s`/`--set`, `hostname NAME` and `file -C` without asking (Phase 0 final review); v2's list leaves `mkdir` out and rejects the others
+
+Done when: they run on the dev machine and in a VM, and their output fits the budget.
+
+## Phase 4, Fault injection in VMs
+
+Decide first:
+- [ ] VM tool: QEMU/KVM + libvirt, Vagrant or Incus
+- [ ] Base image (Debian 13) and how a VM is reset between faults
+
+Build:
+- [ ] Write the Phase 4 implementation plan
+- [ ] One command: fresh VM → inject → check the symptom → reset
+
+Done when: every catalog fault reproduces from a clean VM.
+
+## Phase 5, Traces, dataset and benchmark
+
+Decide first:
+- [ ] Who writes the correct traces: scripted, by hand, or a larger local model checked in the VM
+
+Build:
+- [ ] Write the Phase 5 implementation plan
+- [ ] Trace recorder
+- [ ] Dataset (train / held-out) and the benchmark runner
+- [ ] Generic Qwen3 baseline score
+
+Done when: the held-out set was never seen in training, and the baseline is scored.
+
+## Phase 6, Fine-tune and evaluate
+
+Decide first:
+- [ ] 1.7B or 4B (0.6B too), chosen from measured numbers
+- [ ] Hyperparameters after the first run (start from CLAUDE.md §6)
+
+Build:
+- [ ] Write the Phase 6 implementation plan
+- [ ] QLoRA with Unsloth on the RTX 5050 (PyTorch on CUDA 12.8+)
+- [ ] Export GGUF Q4_K_M
+- [ ] Evaluate on an 8 GB, CPU-only machine: speed and faults solved
+
+Done when: the eval report compares our model with the generic one.
+
+## Phase 7, Package
+
+Decide first:
+- [ ] How `zkzk_shared` ships with the `ai` CLI (vendored or a .deb)
+- [ ] How to install on other distros
+
+Build:
+- [ ] Write the Phase 7 implementation plan
+- [ ] `ai` CLI with the agent loop
+- [ ] `llama-server` built static, systemd unit on `127.0.0.1:8080`
+- [ ] Debian 13 ISO via live-build, model at `/usr/share/linux-ai/model.gguf`
+
+Done when: the ISO boots in a VM and fixes a held-out fault.
+
+## Phase 8, Publish
+
+Decide first:
+- [ ] Release tag names (plain `v2.0.0` sorts below the old `v3.3`)
+- [ ] Hugging Face names for the model, dataset and benchmark
+
+Build:
+- [ ] Write the Phase 8 implementation plan
+- [ ] GitHub release; model, dataset and benchmark on Hugging Face
+- [ ] Docs: Markdown → PDF and Word with pandoc in CI
+- [ ] Training guide for free Google Colab
+
+Done when: someone else can reproduce the benchmark from the docs.
+
+## Phase 9, Move v1 into `v1/`
+
+Decide first:
+- [ ] Who makes the v1 commits (they never get a Claude trailer)
+
+Build (commits that touch v1 never mix in v2 changes):
+- [ ] `git mv` every v1 file into `v1/`
+- [ ] Fix paths: `Dockerfile`, `compose.yml`, `cli.sh`, `install.sh`
+- [ ] v1 imports `command_argv`, `needs_confirmation` and `strip_think_tags` from `zkzk_shared`; v1's 85 tests pass from `v1/`
+- [ ] Add `v1/LICENSE` (v1's readme says MIT, but the file is missing)
+- [ ] Root `readme.md`: what v1 and v2 are, links to both
+- [ ] Readme and drafts link to `blob/v1/...` instead of `blob/main/...`
+- [ ] CI: drop the v1-untouched job; the v1 test job runs from `v1/`
+
+**Zkaria:**
+- [ ] Edit the repo links in the published HackerNoon articles
+
+---
+
+## Open, any time
+
+- [ ] Remove the Claude trailer from old v1 commit `2d606c2`? It rewrites 17 public commits and both release tags. Default: leave it.

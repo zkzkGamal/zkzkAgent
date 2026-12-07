@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "linux-ai"
+dynamic = ["version"]
+description = "A small local AI that finds and fixes problems on your Linux machine and explains each step."
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+# zkzk_shared is installed from ../shared (pip install -e shared), never from PyPI.
+# Declaring it here would let pip fetch a stranger's package with that name.
+dependencies = []
+
+[project.scripts]
+ai = "linux_ai.interfaces.cli.main:main"
+linux-ai = "linux_ai.interfaces.cli.main:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "linux_ai.__version__"}
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "../shared/src"]
+testpaths = ["tests"]
