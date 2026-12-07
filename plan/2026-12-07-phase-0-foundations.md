@@ -463,9 +463,12 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
 
 ### Task 6: CI
 
+Decided with Zkaria on 2026-12-07, after checking the sources (design §11): triggers `push` to `main` + `pull_request`; Dependabot for the Actions only, monthly, 7-day cooldown; zizmor `--offline` in the security job; `scripts/check.sh` at the repo root (semgrep runs there whenever it is installed).
+
 **Files:**
-- Create: `.github/requirements/test.in`, `.github/requirements/security.in`, `.github/requirements/v1-tests.in`, plus the `.txt` files `pip-compile` generates from them
-- Create: `.github/workflows/ci.yml`
+- Create: `.github/requirements/{test,security,v1-tests}.in` and the `.txt` files `pip-compile` generates from them
+- Create: `.github/workflows/ci.yml`, `.github/dependabot.yml`, `scripts/check.sh`
+- Modify (docs commit): `CLAUDE.md` §0 and §10, design §10 and §11, this task
 
 **Interfaces:**
 - Consumes: the three test suites (Tasks 2–5); the security commands in CLAUDE.md §10.
@@ -473,46 +476,56 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
 - [ ] **Step 1: Write the `.in` files**
 
 - `test.in`: `pytest==9.1.1`
-- `security.in`: `bandit`, `semgrep` (pinned to whatever `pip-compile` resolves today)
-- `v1-tests.in`, pinned to the versions on the dev machine where v1's 85 tests pass: `pytest==9.1.1`, `langchain-core==1.5.3`, `langgraph==1.0.9`, `langchain-ollama==1.0.1`, `langchain-openai==1.1.11`, `httpx==0.28.1`, `python-dotenv==1.2.1`, `ddgs==9.9.3`, `django-environ==0.12.0`, `pexpect==4.8.0`, `requests==2.32.5`, `pillow==10.4.0`. No torch: v1's tests only load it because `langchain_core` imports `transformers` when it happens to be installed.
+- `security.in`: `bandit`, `semgrep`, `zizmor` (pinned to whatever `pip-compile` resolves today)
+- `v1-tests.in`, pinned to the versions on the dev machine where v1's 85 tests pass: `pytest==9.1.1`, `langchain-core==1.5.3`, `langgraph==1.0.9`, `langchain-ollama==1.0.1`, `langchain-openai==1.1.11`, `httpx==0.28.1`, `python-dotenv==1.2.1`, `ddgs==9.9.3`, `django-environ==0.12.0`, `pexpect==4.8.0`, `requests==2.32.5`, `pillow==10.4.0`, plus `langgraph-prebuilt==1.0.8` (the newest, 1.0.13, imports `langgraph.runtime.ExecutionInfo`, which langgraph 1.0.9 lacks: found in the Step 5 dry run). No torch: v1's tests only load it because `langchain_core` imports `transformers` when it happens to be installed.
 
 - [ ] **Step 2: Lock them with hashes**
 
-Run (installs pip-tools for the user, a dev tool): `python3 -m pip install --user pip-tools`, then for each file `python3 -m piptools compile --generate-hashes --output-file .github/requirements/<name>.txt .github/requirements/<name>.in`
-Expected: three `.txt` files, every line pinned with `--hash=sha256:`.
+pip-tools goes in a throwaway venv, not `--user`, so nothing persists in `~/.local`: `python3 -m venv $S/venv-piptools && $S/venv-piptools/bin/pip install pip-tools`, then for each file `$S/venv-piptools/bin/pip-compile --generate-hashes --strip-extras --output-file .github/requirements/<name>.txt .github/requirements/<name>.in`
+Expected: three `.txt` files, every package pinned with `--hash=sha256:`, no local paths in them.
 
 - [ ] **Step 3: Pin the GitHub Actions to commit SHAs**
 
 For `actions/checkout` and `actions/setup-python`: `gh release view --repo <action> --json tagName`, then `gh api repos/<action>/commits/<tag> --jq .sha`. Use `uses: <action>@<sha> # <tag>`.
 
-- [ ] **Step 4: Write `.github/workflows/ci.yml`**
+- [ ] **Step 4: Write `ci.yml`, `dependabot.yml` and `scripts/check.sh`**
 
-Triggers: `push`, `pull_request`. `permissions: contents: read`. Four jobs:
+`ci.yml`: triggers `push: branches: [main]` and `pull_request`. `permissions: contents: read`. A newer push cancels the older run of the same pull request. Every checkout has `persist-credentials: false`; every job has a timeout; runner `ubuntu-24.04`. Four jobs:
 
 | Job | Python | Commands |
 |---|---|---|
-| `shared-and-v2` | matrix `3.10`, `3.13` | `pip install --require-hashes -r .github/requirements/test.txt`; `cd shared && python -m pytest -q`; `cd v2 && python -m pytest -q` |
+| `shared-and-v2` | matrix `3.10`, `3.13` | `pip install --require-hashes -r .github/requirements/test.txt`; `python -m pytest -q` in `shared/`, then in `v2/` |
 | `v1-tests` | `3.10` | `pip install --require-hashes -r .github/requirements/v1-tests.txt`; `python -m pytest tests -q` |
-| `security` | `3.10` | `pip install --require-hashes -r .github/requirements/security.txt`; the network grep, failing on any output; `bandit -r shared/src v2/src`; `semgrep scan --config p/python --metrics=off --error shared/src v2/src`; the hidden-Unicode grep over `*.md`, failing on any output |
-| `v1-untouched` | none | checkout with `fetch-depth: 0`; `git diff --name-only 3df38ae HEAD`, minus paths matching `^(CLAUDE\.md\|\.gitignore\|plan/\|shared/\|v2/\|\.github/)`, must be empty |
+| `security` | `3.10` | `pip install --require-hashes -r .github/requirements/security.txt`; the network grep; `bandit -r shared/src v2/src`; `semgrep scan --config p/python --metrics=off --error shared/src v2/src`; `zizmor --offline .github/workflows/ .github/dependabot.yml`; the hidden-Unicode grep over `*.md` |
+| `v1-untouched` | none | checkout with `fetch-depth: 0`; `git diff --name-only 3df38ae HEAD`, minus lines matching `^(CLAUDE\.md$\|\.gitignore$\|plan/\|shared/\|v2/\|\.github/\|scripts/\|$)`, must be empty |
 
-The grep checks fail with `if <grep pipeline>; then echo "::error::…"; exit 1; fi`, because a bare grep pipeline in CLAUDE.md §10 only prints.
+The grep checks fail on a match **and on a grep error** (exit 2), and the v1-untouched check fails if `git diff` fails: an error must never pass a security check. A bare grep pipeline, as in CLAUDE.md §10, only prints.
+
+`dependabot.yml`: `github-actions`, directory `/`, monthly, `cooldown: default-days: 7`, commit prefix `ci`.
+
+`scripts/check.sh`: runs the three suites, the two greps, the v1-untouched check, and bandit, semgrep (downloads its rules each run) and zizmor `--offline` when installed; runs every check even after a failure, prints a pass / skip / FAIL summary, exits 1 if anything failed.
 
 - [ ] **Step 5: Dry-run every job locally**
 
-- `S` is the scratchpad path from Task 5, Step 6.
-- YAML parses: `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"`
-- `v1-tests` in a fresh venv: `python3 -m venv $S/venv-v1 && $S/venv-v1/bin/pip install -q --require-hashes -r .github/requirements/v1-tests.txt && $S/venv-v1/bin/python -m pytest tests -q`. Expected: `85 passed`. On `ModuleNotFoundError`, add the package (pinned to the dev machine's version) to `v1-tests.in`, recompile, rerun.
-- `security` in a fresh venv, the same commands as the job. Expected: every check passes.
-- `v1-untouched`: run the job's command locally. Expected: no output.
+- Both YAML files parse.
+- `shared-and-v2`: fresh venv from `test.txt`. Expected: `73 passed`, `6 passed` (3.10 only: 3.13 is not on the dev machine).
+- `v1-tests`: fresh venv from `v1-tests.txt`, `python -m pytest tests -q`. Expected: `85 passed`. On an import error, pin the package to the dev machine's version in `v1-tests.in`, recompile, rerun.
+- `security`: fresh venv from `security.txt`, the job's steps exactly as written in `ci.yml`. Expected: every check passes; zizmor reports nothing.
+- `v1-untouched`: the job's command. Expected: no output.
+- Negative tests: zizmor flags a workflow with an unpinned action; `check.sh` fails on a planted `import urllib.request` in `v2/src` and a zero-width space in a `.md` (both removed after).
+- `scripts/check.sh`, with and without the three tools on `PATH`. Expected: all pass (or skip), exit 0.
 
 - [ ] **Step 6: STOP. Show Zkaria the diff and the dry-run output; wait for OK.**
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add .github/
+git add .github/ scripts/
 git commit -m "ci: run shared, v2 and v1 tests, security checks, and a v1-untouched check
+
+Co-Authored-By: Claude <noreply@anthropic.com>"
+git add CLAUDE.md plan/
+git commit -m "docs(plan): record the CI choices: triggers, Dependabot, zizmor, scripts/check.sh
 
 Co-Authored-By: Claude <noreply@anthropic.com>"
 ```

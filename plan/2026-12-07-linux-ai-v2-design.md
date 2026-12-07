@@ -221,12 +221,12 @@ The full test plan is written after this design is approved (`plan/TESTING.md`).
 |---|---|---|
 | Unit: shared | Policy (including v1's gate cases as fixed expected results), `strip_think_tags`, stdlib-only and layer rules | Dev machine, CI |
 | Unit: v2 runtime | Domain and loop with fake Model/Shell/Snapshot; CLI argument handling; no real commands | Dev machine, CI |
-| v1 regression | v1's 85 offline tests stay green at every step | Dev machine; CI if v1's dependencies install in reasonable time (v1 pulls torch, whisper, coqui-tts) |
+| v1 regression | v1's 85 offline tests stay green at every step | Dev machine and CI (the packages the tests import, pinned with hashes; no torch) |
 | Fault tests | Per fault: fresh VM → inject → symptom present → reference fix → symptom gone → reset | Dev machine with KVM only, never on the host system |
 | Benchmark | Held-out faults; generic vs fine-tuned, same prompts | Dev machine, VMs |
 | Hardware | Speed and memory on 8 GB RAM, CPU only | An 8 GB CPU-only VM or laptop |
-| Security (CI) | Network-code grep, bandit, semgrep, hidden-Unicode grep (CLAUDE.md §10) | CI on every push |
-| v1 untouched (CI) | `git diff --name-only v1 HEAD` lists no v1 file | CI on every push until Phase 9 |
+| Security (CI) | Network-code grep, bandit, semgrep, zizmor (the workflow files), hidden-Unicode grep (CLAUDE.md §10) | CI on pushes to `main` and on pull requests; locally with `scripts/check.sh` |
+| v1 untouched (CI) | `git diff --name-only v1 HEAD` lists no v1 file | CI on pushes to `main` and on pull requests, until Phase 9 |
 
 The network grep allows exactly one file: the llama-server client in `v2/src/linux_ai/infrastructure/`.
 
@@ -241,6 +241,7 @@ The network grep allows exactly one file: the llama-server client in `v2/src/lin
 - `shared/` and `v2/` are Apache-2.0 (v1's readme says MIT; MIT code may be reused in an Apache-2.0 project, and Zkaria owns it either way).
 - `pyproject.toml` with setuptools; `pip-compile --generate-hashes` (pip-tools) for dev and tooling dependencies. The runtime has none.
 - pytest for tests (v1 already uses it). Each suite runs from its own folder so the three `tests/` folders don't collide.
+- CI (decided with Zkaria in Phase 0, Task 6, after checking the sources): runs on pushes to `main` and on pull requests (no double runs); Actions pinned to full SHAs and bumped by Dependabot monthly with a 7-day cooldown; zizmor `--offline` checks the workflow files; `scripts/check.sh` runs the same checks locally. v1's CI job pins `langgraph-prebuilt==1.0.8` too: the newest one needs a newer langgraph than v1's 1.0.9.
 - semgrep runs with an explicit ruleset and metrics off (`--config p/python --metrics=off`) instead of `--config auto`. Claude believes `auto` requires sending metrics to Semgrep, which contradicts the zero-telemetry rule; check [Semgrep's metrics docs](https://semgrep.dev/docs/metrics).
 - v2 release tags: undecided until Phase 8. Plain `v2.0.0` would sort below the existing `v3.2`/`v3.3` tags.
 

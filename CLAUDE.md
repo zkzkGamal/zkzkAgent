@@ -12,9 +12,10 @@
 | `v2/` | **v2: Linux AI**, this plan | Being built |
 | `shared/` | `zkzk_shared`: code both use. DDD layers (`domain/`, `application/`, `infrastructure/`), standard library only | Grows only when both versions need something |
 | `plan/` | Design, implementation plans, checklist, test plan, diagrams | Tracked in git |
+| `scripts/`, `.github/` | `scripts/check.sh` runs locally what CI runs; `.github/` holds the CI workflow, Dependabot and the hash-locked requirements | Not v1: added in Phase 0 |
 
 - Do not change v1 files except in Phase 9 or when Zkaria asks.
-- Run each test suite from its own place: `python3 -m pytest tests` (v1, repo root), `python3 -m pytest shared/tests`, `python3 -m pytest v2/tests`.
+- Run each test suite from its own place: `python3 -m pytest tests` (v1, repo root), `python3 -m pytest shared/tests`, `python3 -m pytest v2/tests`. Or run everything CI runs with `scripts/check.sh`.
 
 ## 1. What we are building
 
@@ -122,14 +123,18 @@ The tier of a command comes from `zkzk_shared.domain.command_policy`, never from
 grep -rnE "https?://|socket\.|requests\.|urllib" shared/src v2/src --include=*.py | grep -v "127.0.0.1"
 
 # Static security scan (explicit ruleset, metrics off: see design §11)
-pip install bandit semgrep
+pip install bandit semgrep zizmor   # CI: pinned with hashes in .github/requirements/security.txt
 bandit -r shared/src v2/src && semgrep scan --config p/python --metrics=off shared/src v2/src
+
+# The workflow files themselves (offline: no GitHub API calls)
+zizmor --offline .github/workflows/ .github/dependabot.yml
 
 # Hidden Unicode in rules/docs (Rules File Backdoor defense) — must return nothing
 grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" .
 ```
 
-- Pin dependencies with hashes: `pip-compile --generate-hashes`.
+- Pin dependencies with hashes: `pip-compile --generate-hashes`. GitHub Actions are pinned to full commit SHAs; Dependabot bumps them monthly, 7 days after a release.
+- `scripts/check.sh` runs all of the above plus the three test suites locally (bandit, semgrep, zizmor only if installed).
 - Review `CLAUDE.md` and any rules file line by line on every change.
 
 ## 11. Open questions
