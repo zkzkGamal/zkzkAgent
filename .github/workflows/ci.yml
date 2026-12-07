@@ -83,11 +83,11 @@ jobs:
         run: semgrep scan --config p/python --metrics=off --error shared/src v2/src
       - name: zizmor
         run: zizmor --offline .github/workflows/ .github/dependabot.yml
-      - name: No hidden Unicode in Markdown
+      - name: No hidden Unicode in text files
         run: |
           status=0
-          grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" . || status=$?
-          if [ "$status" -eq 0 ]; then echo "::error::Hidden Unicode characters in Markdown (CLAUDE.md §10)"; exit 1; fi
+          grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
+          if [ "$status" -eq 0 ]; then echo "::error::Hidden Unicode characters (CLAUDE.md §10)"; exit 1; fi
           if [ "$status" -gt 1 ]; then echo "::error::grep failed"; exit 1; fi
 
   v1-untouched:

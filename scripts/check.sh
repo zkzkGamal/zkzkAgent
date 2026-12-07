@@ -44,7 +44,7 @@ no_network_code() {
 
 no_hidden_unicode() {
     local status=0
-    grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" . || status=$?
+    grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
     [ "$status" -eq 1 ]
 }
 
@@ -59,7 +59,7 @@ run "shared tests" bash -c "cd shared && python3 -m pytest -q"
 run "v2 tests" bash -c "cd v2 && python3 -m pytest -q"
 run "v1 tests" python3 -m pytest tests -q
 run "no unexpected network code" no_network_code
-run "no hidden Unicode in Markdown" no_hidden_unicode
+run "no hidden Unicode in text files" no_hidden_unicode
 run "v1 untouched" v1_untouched
 optional "bandit" bandit bandit -q -r shared/src v2/src
 optional "semgrep" semgrep semgrep scan --config p/python --metrics=off --error shared/src v2/src
