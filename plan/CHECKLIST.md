@@ -10,26 +10,27 @@ Work top to bottom. Every box is one step: Claude proposes it, Zkaria says OK, C
 
 ---
 
-## NOW: Phase 0, Foundations
+## Phase 0, Foundations: done on the branch, merge pending
 
 Plan: [2026-12-07-phase-0-foundations.md](2026-12-07-phase-0-foundations.md) · Branch: `v2-phase-0-foundations`
 
-- [ ] 1. Branch, plan files and CLAUDE.md in git, tag `v1` on `3df38ae`
-- [ ] 2. `shared/` package: DDD layers, import-rule checks (stdlib only, layers point inward)
-- [ ] 3. `strip_think_tags` in `shared/`, with the stray `</think>` fix
-- [ ] 4. Command safety policy in `shared/`: three tiers, `parity OK` against v1's gate
-- [ ] 5. `v2/` skeleton: `ai --version` prints `ai 0.0.1`
-- [ ] 6. CI: shared + v2 tests (3.10, 3.13), v1 tests, security checks, v1-untouched check; dry-run locally
-- [ ] 7. Wrap-up: every suite green, no v1 file changed
+- [x] 1. Branch, plan files and CLAUDE.md in git, tag `v1` on `3df38ae`
+- [x] 2. `shared/` package: DDD layers, import-rule checks (stdlib only, layers point inward)
+- [x] 3. `strip_think_tags` in `shared/`, with the stray `</think>` fix
+- [x] 4. Command safety policy in `shared/`: three tiers (pure `domain/` rules + a disk adapter in `infrastructure/`), `parity OK` against v1's gate
+- [x] 5. `v2/` skeleton: `ai --version` prints `ai 0.0.1` (also installed as `linux-ai`)
+- [x] 6. CI: shared + v2 tests (3.10, 3.13), v1 tests, security checks (with zizmor), v1-untouched check; Dependabot; `scripts/check.sh`; dry-run locally
+- [x] 7. Wrap-up: every suite green, no v1 file changed; import rules fail loudly on a wrong path
 
-**Zkaria, after Phase 0:**
-- [ ] Merge `v2-phase-0-foundations` into `main`
-- [ ] `git push origin main v1`
-- [ ] Check CI: `gh run list --branch main --limit 1`
+**After Phase 0** (pull request flow, decided 2026-12-07):
+- [ ] Claude: final self-review of the branch, fixes with Zkaria's OK
+- [ ] Claude: push `v2-phase-0-foundations` and tag `v1`, open the pull request, watch CI (a failing job is a new step, with Zkaria's OK)
+- [ ] Zkaria: review and merge the pull request (Claude never merges)
+- [ ] Zkaria: protect `main` in Settings → Branches, requiring the CI checks, after the first green run
 
 ---
 
-## Phase 1, Tool set and JSON reply format
+## NEXT: Phase 1, Tool set and JSON reply format
 
 Decide first:
 - [ ] Which tools, one or more for each loop step (observe, hypothesize, probe, snapshot, fix, verify)
