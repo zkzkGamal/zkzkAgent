@@ -193,6 +193,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
     ("reasoning with no opening tag</think>Answer", "Answer"),         # fix: v1 kept the reasoning
     ("x</think>y<think>z</think>w", "yw"),                             # stray close after full blocks
     ("Answer<think>cut off mid-thought", "Answer"),                    # unclosed: drop the rest
+    ("<think>\n\n</think>\n\nAnswer", "Answer"),                       # Qwen3 with thinking off (/no_think)
     ("", ""),
 ])
 def test_strip_think_tags(raw, clean):
@@ -211,7 +212,7 @@ In this order: remove complete `<think>…</think>` blocks (non-greedy, `re.DOTA
 - [ ] **Step 4: Run it and watch it pass**
 
 Run: `cd shared && python3 -m pytest -q`
-Expected: `12 passed` (5 architecture + 7 text)
+Expected: `13 passed` (5 architecture + 8 text; the Qwen3 case was added at Zkaria's choice)
 
 - [ ] **Step 5: STOP. Show Zkaria the diff and test output; wait for OK.**
 
@@ -228,29 +229,38 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
 
 ### Task 4: The command safety policy in `shared`
 
+Decided with Zkaria on 2026-12-07: expanding `~` and globs reads the disk, and `domain` does no I/O. So the rules live in `domain/command_policy.py` and take a small `Paths` interface (a port); `infrastructure/command_gate.py` gives the real one, plus v1's function names.
+
 **Files:**
-- Create: `shared/src/zkzk_shared/domain/command_policy.py`
-- Test: `shared/tests/test_command_policy.py`
+- Create: `shared/src/zkzk_shared/domain/command_policy.py`, `shared/src/zkzk_shared/infrastructure/command_gate.py`
+- Test: `shared/tests/test_command_policy.py` (domain, fake disk), `shared/tests/test_command_gate.py` (real disk, v1's cases)
+- Modify: `shared/README.md` (the policy's row: both files)
 
 **Interfaces:**
-- Produces (in `zkzk_shared.domain.command_policy`):
+- Produces in `zkzk_shared.domain.command_policy`:
   - `class Tier(enum.Enum)`: `READ_ONLY = "read_only"`, `WRITES = "writes"`, `DANGEROUS = "dangerous"`
   - `@dataclass(frozen=True) class Verdict`: `tier: Tier`, `argv: tuple[str, ...] | None` (set only for `READ_ONLY`: run exactly this, without a shell), `reason: str` (one plain sentence, used later for the "why")
-  - `@dataclass(frozen=True) class CommandPolicy`: `read_only: frozenset[str]`, `option_rules: Mapping[str, frozenset[str]]` (default empty: per program, the only options allowed), `literal_args: frozenset[str]` (default empty: programs whose arguments are not glob-expanded), `writes: frozenset[str]` (default empty: programs that are plain writes); method `classify(self, command: str, cwd: str | os.PathLike | None = None) -> Verdict`
+  - `class Paths(Protocol)`: `home(word: str) -> str` (expand a word starting with `~`), `glob(pattern: str) -> list[str]` (matches, any order)
+  - `@dataclass(frozen=True) class CommandPolicy`: `read_only: frozenset[str]`, `option_rules: Mapping[str, frozenset[str]]` (default empty: per program, the only options allowed), `literal_args: frozenset[str]` (default empty: programs whose arguments are not glob-expanded), `writes: frozenset[str]` (default empty: programs that are plain writes); method `classify(self, command: str, paths: Paths) -> Verdict`
   - Constants copied verbatim from `tools_module/runCommand.py`: `SAFE_COMMANDS`, `SHELL_OPERATORS`, `EXPANSIONS`, `GLOB_CHARS`, `FIND_READ_ONLY`
-  - `V1_POLICY = CommandPolicy(read_only=SAFE_COMMANDS, option_rules={"find": FIND_READ_ONLY}, literal_args=frozenset({"find"}))`
-  - `command_argv(command: str, cwd: str | os.PathLike | None = None, policy: CommandPolicy = V1_POLICY) -> list[str] | None` and `needs_confirmation(command: str, policy: CommandPolicy = V1_POLICY) -> bool`, the same names and results as v1, so v1 can import them in Phase 9.
+  - `V1_POLICY = CommandPolicy(read_only=SAFE_COMMANDS, option_rules={"find": FIND_READ_ONLY}, literal_args=frozenset({"find"}))`. `mkdir` is in v1's list, so here it is `READ_ONLY` even though it writes; v2's own policy (Phase 3) leaves it out.
+- Produces in `zkzk_shared.infrastructure.command_gate`:
+  - `class LocalPaths(cwd=None)`: `os.path.expanduser`, and `glob.glob(pattern, root_dir=None if absolute else cwd)`, as v1 does
+  - `classify(command: str, cwd: str | os.PathLike | None = None, policy: CommandPolicy = V1_POLICY) -> Verdict`
+  - `command_argv(command: str, cwd: str | os.PathLike | None = None, policy: CommandPolicy = V1_POLICY) -> list[str] | None` and `needs_confirmation(command: str, policy: CommandPolicy = V1_POLICY) -> bool`: the same names and results as v1, so v1 imports them from here in Phase 9.
 
 **Classification rules,** in order. Anything the policy can't prove read-only, and doesn't know as a plain write, gets the strictest tier.
 
 1. Empty after `strip()` → `DANGEROUS` ("empty command").
 2. Contains any of `SHELL_OPERATORS + EXPANSIONS` → `DANGEROUS`.
 3. `shlex.split` fails → `DANGEROUS`.
-4. Program in `read_only` → expand `~` and globs exactly as v1's `command_argv` does (skip globs for `literal_args`; a glob that expands to something starting with `-` → `DANGEROUS`); an option outside `option_rules[program]` → `DANGEROUS`; otherwise `READ_ONLY` with the argv.
+4. Program in `read_only` → expand `~` (`paths.home`) and globs (`paths.glob`, sorted) exactly as v1's `command_argv` does (skip globs for `literal_args`; a glob that expands to something starting with `-` → `DANGEROUS`; no match: the word as is); an option outside `option_rules[program]` → `DANGEROUS`; otherwise `READ_ONLY` with the argv.
 5. Program in `writes` → `WRITES`.
 6. Anything else (including `/bin/ls`, `rm`, `dd`) → `DANGEROUS`.
 
 - [ ] **Step 1: Write the failing tests**
+
+`shared/tests/test_command_gate.py`, through `command_gate` on the real disk:
 
 ```python
 # Copied verbatim from v1's tests/test_gate.py, as fixed expected results
@@ -275,47 +285,61 @@ def test_v1_argv_is_exact(tmp_path):
         ["find", ".", "-name", "*.py", "-type", "f", "-maxdepth", "2"]
     (tmp_path / "a.txt").write_text("a")
     assert command_argv("ls *.txt", cwd=tmp_path) == ["ls", "a.txt"]
+```
 
+`shared/tests/test_command_policy.py`, through `CommandPolicy.classify` with a `FakePaths` (`~` → `/home/user`, globs from a fixed table; `NO_FILES = FakePaths()`):
+
+```python
 def test_tiers():
-    df = V1_POLICY.classify("df -h")
+    df = V1_POLICY.classify("df -h", NO_FILES)
     assert (df.tier, df.argv) == (Tier.READ_ONLY, ("df", "-h"))
-    rm = V1_POLICY.classify("rm -rf /tmp/x")
+    rm = V1_POLICY.classify("rm -rf /tmp/x", NO_FILES)
     assert (rm.tier, rm.argv) == (Tier.DANGEROUS, None)
     writes = CommandPolicy(read_only=frozenset({"ls"}), writes=frozenset({"chmod"}))
-    assert writes.classify("chmod 644 f").tier is Tier.WRITES
-    assert writes.classify("chmod 644 f").argv is None
-    assert writes.classify("chmod 644 f && rm x").tier is Tier.DANGEROUS
+    assert writes.classify("chmod 644 f", NO_FILES).tier is Tier.WRITES
+    assert writes.classify("chmod 644 f", NO_FILES).argv is None
+    assert writes.classify("chmod 644 f && rm x", NO_FILES).tier is Tier.DANGEROUS
 
 @pytest.mark.parametrize("command", V1_SAFE + V1_RISKY)
 def test_every_verdict_has_a_reason(command):
-    assert V1_POLICY.classify(command).reason.strip()
+    assert V1_POLICY.classify(command, NO_FILES).reason.strip()
 
 # Review Focus 1–3
 def test_odd_input():
-    assert V1_POLICY.classify("  df -h  ").argv == ("df", "-h")
+    assert V1_POLICY.classify("  df -h  ", NO_FILES).argv == ("df", "-h")
     for command in ("ls 'unterminated", "/bin/ls", "./ls", "ls\nrm x"):
-        assert V1_POLICY.classify(command).tier is Tier.DANGEROUS, command
+        assert V1_POLICY.classify(command, NO_FILES).tier is Tier.DANGEROUS, command
+
+def test_glob_expanding_to_an_option_is_dangerous():
+    verdict = V1_POLICY.classify("ls *", FakePaths({"*": ["a.txt", "-delete"]}))
+    assert (verdict.tier, verdict.argv) == (Tier.DANGEROUS, None)
+    assert "-delete" in verdict.reason
+
+def test_home_and_globs_go_through_paths():
+    paths = FakePaths({"*.txt": ["b.txt", "a.txt"]})
+    assert V1_POLICY.classify("ls ~/x *.txt *.md", paths).argv == ("ls", "/home/user/x", "a.txt", "b.txt", "*.md")
+    assert V1_POLICY.classify("find ~ -name *.txt", paths).argv == ("find", "/home/user", "-name", "*.txt")
 ```
 
 - [ ] **Step 2: Run them and watch them fail**
 
-Run: `cd shared && python3 -m pytest tests/test_command_policy.py -q`
-Expected: `ModuleNotFoundError: No module named 'zkzk_shared.domain.command_policy'`
+Run: `cd shared && python3 -m pytest tests/test_command_policy.py tests/test_command_gate.py -q`
+Expected: `ModuleNotFoundError: No module named 'zkzk_shared.infrastructure.command_gate'`
 
-- [ ] **Step 3: Implement `command_policy.py`** with the interfaces and rules above. The glob and `~` handling is a port of v1's `command_argv` loop (`tools_module/runCommand.py:51-64`), unchanged.
+- [ ] **Step 3: Implement `command_policy.py` and `command_gate.py`** with the interfaces and rules above. The `~` and glob handling is a port of v1's `command_argv` loop (`tools_module/runCommand.py:51-64`), unchanged, with the disk reads moved behind `Paths`.
 
 - [ ] **Step 4: Run them and watch them pass**
 
 Run: `cd shared && python3 -m pytest -q`
-Expected: `70 passed` (12 earlier + 5 safe + 22 risky + 1 glob + 1 argv + 1 tiers + 27 reasons + 1 odd input)
+Expected: `73 passed` (13 earlier + gate: 5 safe + 22 risky + 1 glob + 1 argv + policy: 1 tiers + 27 reasons + 1 odd input + 2 paths)
 
 - [ ] **Step 5: Check exact parity with v1, from the repo root**
 
 ```bash
 PYTHONPATH=shared/src:shared/tests python3 -c "
 from tools_module.runCommand import command_argv as v1
-from zkzk_shared.domain.command_policy import command_argv as shared
-from test_command_policy import V1_SAFE, V1_RISKY
+from zkzk_shared.infrastructure.command_gate import command_argv as shared
+from test_command_gate import V1_SAFE, V1_RISKY
 cases = V1_SAFE + V1_RISKY + ['df -h', '  ls  ', '/bin/ls', 'ls \"a b\"', 'ls ~', 'cat *.md']
 bad = [c for c in cases if v1(c) != shared(c)]
 print('parity OK' if not bad else bad)"
@@ -329,11 +353,21 @@ Expected: `85 passed`
 
 - [ ] **Step 7: STOP. Show Zkaria the diff and test output; wait for OK.**
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 8: Commit the code**
 
 ```bash
-git add shared/src/zkzk_shared/domain/command_policy.py shared/tests/test_command_policy.py
+git add shared/src/zkzk_shared/domain/command_policy.py shared/src/zkzk_shared/infrastructure/command_gate.py \
+        shared/tests/test_command_policy.py shared/tests/test_command_gate.py shared/README.md
 git commit -m "feat(shared): add command safety policy with three tiers, matching v1's gate exactly
+
+Co-Authored-By: Claude <noreply@anthropic.com>"
+```
+
+- [ ] **Step 9: Commit the plan update** (design §6, this plan, diagram 03: the policy is split into domain + infrastructure)
+
+```bash
+git add plan/
+git commit -m "docs(plan): split the command policy into a pure domain part and a disk adapter
 
 Co-Authored-By: Claude <noreply@anthropic.com>"
 ```
