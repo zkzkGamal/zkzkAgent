@@ -25,7 +25,7 @@ src/zkzk_shared/
 |---|---|---|---|---|
 | Import rule checks (`stdlib_violations`, `layer_violations`) | new | `infrastructure/import_rules.py` | Yes, in `v2/tests` | No |
 | `strip_think_tags` | `preprocessing/strip_think_tags.py` | `domain/text.py` | Yes: the `ai` CLI strips `<think>` blocks | From Phase 9 |
-| Command safety policy: allow-list, safety tier, the exact argv to run without a shell | `tools_module/runCommand.py` | `domain/command_policy.py` | Yes, from Phase 0 | From Phase 9 |
+| Command safety policy: allow-list, safety tier, the exact argv to run without a shell | `tools_module/runCommand.py` | `domain/command_policy.py` (the rules, no I/O) and `infrastructure/command_gate.py` (`~` and globs on the real disk; v1's `command_argv`, `needs_confirmation`) | Yes, from Phase 0 | From Phase 9 |
 | Lenient JSON from model output (`safe_json_parse`) | `agent_nodes/classify_node.py` | decided in Phase 1 | maybe | maybe |
 
 Not shared (v1 only): the Nosana and Ollama config and model selector, the handover summary, voice, `chat_cli`, the LangGraph nodes, the other tools in `tools_module`, the v1 benchmark harness.
