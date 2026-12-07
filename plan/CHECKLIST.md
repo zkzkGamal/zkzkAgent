@@ -67,7 +67,7 @@ Decide first:
 Build:
 - [ ] Write the Phase 3 implementation plan
 - [ ] Read-only collectors with output size limits
-- [ ] v2's read-only policy rules, with tests for the write forms they must reject
+- [ ] v2's read-only policy rules, with tests for the write forms they must reject. Never reuse `V1_POLICY`: its READ_ONLY tier runs `mkdir`, `date -s`/`--set`, `hostname NAME` and `file -C` without asking (Phase 0 final review); v2's list leaves `mkdir` out and rejects the others
 
 Done when: they run on the dev machine and in a VM, and their output fits the budget.
 

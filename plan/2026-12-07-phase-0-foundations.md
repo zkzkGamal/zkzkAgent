@@ -496,7 +496,7 @@ For `actions/checkout` and `actions/setup-python`: `gh release view --repo <acti
 |---|---|---|
 | `shared-and-v2` | matrix `3.10`, `3.13` | `pip install --require-hashes -r .github/requirements/test.txt`; `python -m pytest -q` in `shared/`, then in `v2/` |
 | `v1-tests` | `3.10` | `pip install --require-hashes -r .github/requirements/v1-tests.txt`; `python -m pytest tests -q` |
-| `security` | `3.10` | `pip install --require-hashes -r .github/requirements/security.txt`; the network grep; `bandit -r shared/src v2/src`; `semgrep scan --config p/python --metrics=off --error shared/src v2/src`; `zizmor --offline .github/workflows/ .github/dependabot.yml`; the hidden-Unicode grep over `*.md` |
+| `security` | `3.10` | `pip install --require-hashes -r .github/requirements/security.txt`; the network grep; `bandit -r shared/src v2/src`; `semgrep scan --config p/python --metrics=off --error shared/src v2/src`; `zizmor --offline .github/workflows/ .github/dependabot.yml`; the hidden-Unicode grep over `*.md` (extended to `*.py`, `*.sh`, `*.yml`, `*.toml` in the final review) |
 | `v1-untouched` | none | checkout with `fetch-depth: 0`; `git diff --name-only 3df38ae HEAD`, minus lines matching `^(CLAUDE\.md$\|\.gitignore$\|plan/\|shared/\|v2/\|\.github/\|scripts/\|$)`, must be empty |
 
 The grep checks fail on a match **and on a grep error** (exit 2), and the v1-untouched check fails if `git diff` fails: an error must never pass a security check. A bare grep pipeline, as in CLAUDE.md §10, only prints.
