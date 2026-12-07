@@ -142,14 +142,14 @@ shared/
 
 ```
 v2/
-├── pyproject.toml       name linux-ai, console script `ai`, depends on zkzk-shared only
+├── pyproject.toml       name linux-ai, commands `ai` and `linux-ai`, no dependencies (zkzk_shared comes from ../shared, never PyPI)
 ├── LICENSE              Apache-2.0
 ├── README.md
 ├── src/linux_ai/        the runtime: stdlib + zkzk_shared only
 │   ├── domain/          Fault, Trace, Step, Hypothesis, Decision (the model's JSON reply), Tier
 │   ├── application/     the agent loop and its ports: Model, Shell, Snapshot
 │   ├── infrastructure/  llama-server client (urllib, 127.0.0.1 only), subprocess shell, btrfs/Timeshift snapshots
-│   └── interfaces/cli/  the `ai` command
+│   └── interfaces/cli/  the `ai` command (also installed as `linux-ai`)
 ├── data_engine/         VM fault injection and trace recording (dev only, has deps)
 ├── training/            QLoRA scripts and the Colab notebook (dev only, has deps)
 ├── benchmark/           faults solved out of 100 (dev only)
@@ -236,7 +236,7 @@ The network grep allows exactly one file: the llama-server client in `v2/src/lin
 
 ## 11. Decisions Claude made (Zkaria, correct any of these)
 
-- Folder names `v1/`, `v2/`, `shared/`, `plan/`; package names `zkzk_shared` and `linux_ai`; CLI name `ai`.
+- Folder names `v1/`, `v2/`, `shared/`, `plan/`; package names `zkzk_shared` and `linux_ai`; CLI name `ai`, also installed as `linux-ai` (Zkaria's choice in Phase 0: `ai` is generic, though no Debian 13 package ships it today).
 - An annotated tag **`v1`** on `3df38ae` (the commit `v3.3` already points to), marking the end of v1. Pushing it needs Zkaria's OK.
 - `shared/` and `v2/` are Apache-2.0 (v1's readme says MIT; MIT code may be reused in an Apache-2.0 project, and Zkaria owns it either way).
 - `pyproject.toml` with setuptools; `pip-compile --generate-hashes` (pip-tools) for dev and tooling dependencies. The runtime has none.

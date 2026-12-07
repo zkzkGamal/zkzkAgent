@@ -385,11 +385,13 @@ Co-Authored-By: Claude <noreply@anthropic.com>"
 
 **Interfaces:**
 - Consumes: `stdlib_violations`, `layer_violations` (Task 2).
-- Produces: `linux_ai.__version__ = "0.0.1"`; `linux_ai.interfaces.cli.main.main(argv: list[str] | None = None) -> int`; console script `ai`; `python -m linux_ai`.
+- Produces: `linux_ai.__version__ = "0.0.1"`; `linux_ai.interfaces.cli.main.main(argv: list[str] | None = None) -> int`; console scripts `ai` and `linux-ai` (same `main`; `--version` and the help show the name typed, anything else shows `ai`); `python -m linux_ai`.
+
+Decided with Zkaria on 2026-12-07, after checking the sources (design §7): DDD layer names; both commands, because `ai` is generic (no Debian 13 package ships it today); no arguments → help, exit 0; `data_engine/`, `training/` and the other later folders come with their phases.
 
 - [ ] **Step 1: Write `v2/pyproject.toml`**
 
-Same shape as `shared/pyproject.toml` (Task 2), with: `name = "linux-ai"`, `description = "A small local AI that finds and fixes problems on your Linux machine and explains each step."`, version from `linux_ai.__version__`, `dependencies = []` with a comment that `zkzk_shared` is installed from `../shared`, never from PyPI (see Global Constraints), `[project.scripts] ai = "linux_ai.interfaces.cli.main:main"`, and `[tool.pytest.ini_options] pythonpath = ["src", "../shared/src"]`, `testpaths = ["tests"]`. Copy `LICENSE` as in Task 2. `v2/README.md`: one paragraph on what Linux AI is, a link to the design, and the dev setup (`python3 -m venv .venv && .venv/bin/pip install -e shared -e v2`).
+Same shape as `shared/pyproject.toml` (Task 2), with: `name = "linux-ai"`, `description = "A small local AI that finds and fixes problems on your Linux machine and explains each step."`, version from `linux_ai.__version__`, `dependencies = []` with a comment that `zkzk_shared` is installed from `../shared`, never from PyPI (see Global Constraints), `[project.scripts]` with `ai` and `linux-ai`, both `"linux_ai.interfaces.cli.main:main"`, and `[tool.pytest.ini_options] pythonpath = ["src", "../shared/src"]`, `testpaths = ["tests"]`. Copy `LICENSE` as in Task 2. `v2/README.md`: one paragraph on what Linux AI is, a link to the design, and the dev setup (`python3 -m venv .venv && .venv/bin/pip install -e shared -e v2`).
 
 - [ ] **Step 2: Write the failing tests**
 
@@ -405,6 +407,10 @@ def test_no_arguments_prints_help(capsys):
     assert main([]) == 0
     assert capsys.readouterr().out.startswith("usage: ai")
 
+def test_linux_ai_shows_its_own_name(capsys, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["/usr/bin/linux-ai"])
+    # --version prints "linux-ai 0.0.1"; main([]) prints help starting "usage: linux-ai"
+
 def test_python_dash_m_runs():
     # subprocess: python3 -m linux_ai --version, cwd=v2/, PYTHONPATH="src:../shared/src"
     assert result.stdout == "ai 0.0.1\n" and result.returncode == 0
@@ -412,6 +418,7 @@ def test_python_dash_m_runs():
 # v2/tests/test_v2_architecture.py
 PKG = pathlib.Path(__file__).resolve().parents[1] / "src" / "linux_ai"
 
+# each test first asserts (PKG / "__init__.py").is_file(): a wrong path would scan nothing and pass
 def test_v2_runtime_imports_only_stdlib_and_shared():
     assert stdlib_violations(PKG, frozenset({"linux_ai", "zkzk_shared"})) == []
 
@@ -431,15 +438,15 @@ Expected: `ModuleNotFoundError: No module named 'linux_ai'`
 - [ ] **Step 5: Run them and watch them pass**
 
 Run: `cd v2 && python3 -m pytest -q`
-Expected: `5 passed`
+Expected: `6 passed`
 
-- [ ] **Step 6: Check the editable install and the `ai` command in a throwaway venv**
+- [ ] **Step 6: Check the editable install and both commands in a throwaway venv**
 
 ```bash
 S=/tmp/claude-1000/-home-aloha-zkaria-zkzkAgent/f456d5f8-9e9f-48e7-b7ad-e5dc88f1a09a/scratchpad
-python3 -m venv $S/venv-p0 && $S/venv-p0/bin/pip install -q -e shared -e v2 && $S/venv-p0/bin/ai --version
+python3 -m venv $S/venv-p0 && $S/venv-p0/bin/pip install -q -e shared -e v2 && $S/venv-p0/bin/ai --version && $S/venv-p0/bin/linux-ai --version
 ```
-Expected: `ai 0.0.1`. (pip downloads setuptools from PyPI to build; nothing else.)
+Expected: `ai 0.0.1` then `linux-ai 0.0.1`. pip downloads setuptools from PyPI to build; nothing else. An offline try (`--system-site-packages --no-index --no-build-isolation`) failed: the venv's own setuptools 59.6 comes before `~/.local`'s 81 on the import path. Zkaria chose the download.
 
 - [ ] **Step 7: STOP. Show Zkaria the diff and test output; wait for OK.**
 

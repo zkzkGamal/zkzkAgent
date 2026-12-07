@@ -87,7 +87,7 @@ The tier of a command comes from `zkzk_shared.domain.command_policy`, never from
 
 1. Fine-tune Qwen3 (QLoRA, RTX 5050)
 2. Export GGUF Q4 (~1.1 GB for 1.7B)
-3. `llama-server` (llama.cpp, built static: `-DBUILD_SHARED_LIBS=OFF`) as a **systemd service** on `127.0.0.1:8080` + `ai` CLI (Python stdlib only, asks before running any command, strips `<think>` blocks)
+3. `llama-server` (llama.cpp, built static: `-DBUILD_SHARED_LIBS=OFF`) as a **systemd service** on `127.0.0.1:8080` + `ai` CLI, also installed as `linux-ai` (Python stdlib only, asks before running any command, strips `<think>` blocks)
 4. **Debian 13 ISO via live-build** (model at `/usr/share/linux-ai/model.gguf`, service enabled by hook)
 5. Publish: code on **GitHub**; model, dataset and benchmark on **Hugging Face**; docs
 
