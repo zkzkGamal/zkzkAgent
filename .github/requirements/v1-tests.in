@@ -1,0 +1,17 @@
+# v1's tests (repo root `tests/`), pinned to the dev machine's versions where all 85 pass.
+# No torch: v1's tests only load it because langchain_core imports transformers when installed.
+pytest==9.1.1
+langchain-core==1.5.3
+langgraph==1.0.9
+langchain-ollama==1.0.1
+langchain-openai==1.1.11
+httpx==0.28.1
+python-dotenv==1.2.1
+ddgs==9.9.3
+django-environ==0.12.0
+pexpect==4.8.0
+requests==2.32.5
+pillow==10.4.0
+# Transitive, pinned because a newer one breaks v1 with the pins above
+# (langgraph-prebuilt 1.0.13 imports langgraph.runtime.ExecutionInfo, which langgraph 1.0.9 lacks).
+langgraph-prebuilt==1.0.8

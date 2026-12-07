@@ -1,0 +1,4 @@
+# CLAUDE.md §10 security checks. Dev tools only, never imported by the runtime.
+bandit
+semgrep
+zizmor

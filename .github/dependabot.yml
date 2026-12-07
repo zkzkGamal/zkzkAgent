@@ -1,0 +1,14 @@
+# Keeps the SHA-pinned GitHub Actions in .github/workflows/ up to date.
+# Python pins (.github/requirements/) stay manual: v1-tests must match the dev machine.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Wait 7 days after a release: compromised releases are usually caught and pulled by then.
+    # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference#cooldown-
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci

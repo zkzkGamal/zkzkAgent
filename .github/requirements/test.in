@@ -1,0 +1,2 @@
+# shared/ and v2/ tests. The runtime itself needs nothing outside the standard library.
+pytest==9.1.1
