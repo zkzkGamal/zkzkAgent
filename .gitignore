@@ -10,3 +10,7 @@ tm.out
 HACKATHON_CHECKLIST.md
 drafts/
 benchmark/results/dryrun*/
+
+# Python packaging (shared/, v2/)
+.venv/
+*.egg-info/
