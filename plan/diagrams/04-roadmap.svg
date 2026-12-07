@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="790" viewBox="0 0 1600 790" role="img" aria-labelledby="t d">
+  <title id="t">Roadmap: phases 0 to 9</title>
+  <desc id="d">Ten phases from foundations to moving v1 into v1/. Each phase starts with its open questions and ends with Zkaria's OK.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#262626" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#e6e6e6" stroke-width="1.5"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "DejaVu Sans", "Liberation Sans", Arial, sans-serif; }
+      .h1 { font-size: 34px; font-weight: 600; fill: #f2f2f2; }
+      .sub { font-size: 16px; fill: #cfcfcf; }
+      .leg { font-size: 14px; fill: #dcdcdc; }
+      .pn { font-size: 13px; font-weight: 700; fill: #3a3a3a; letter-spacing: 0.5px; }
+      .ti { font-size: 17px; font-weight: 700; fill: #141414; }
+      .tx { font-size: 14px; fill: #1e1e1e; }
+      .dh { font-size: 12.5px; font-weight: 700; fill: #2a2a2a; }
+      .dx { font-size: 12.5px; fill: #2a2a2a; }
+      .now { font-size: 12px; font-weight: 700; fill: #1c1c1c; }
+      .note { font-size: 14px; fill: #cfcfcf; }
+      .line { stroke: #e6e6e6; stroke-width: 1.5; fill: none; }
+      .div { stroke: #000; stroke-opacity: 0.25; stroke-width: 1; }
+      .repo { fill: #8ec5f0; }
+      .run { fill: #d6d6d6; }
+      .data { fill: #ee9a3e; }
+      .rel { fill: #f6d31c; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="790" fill="#1c1c1c"/>
+  <rect width="1600" height="790" fill="url(#grid)"/>
+
+  <text class="h1" x="60" y="74">Roadmap: phases 0–9</text>
+  <text class="sub" x="60" y="108">Each phase starts by settling its open questions with you and ends with your OK. Each gets its own implementation plan when it starts.</text>
+
+  <!-- legend -->
+  <rect class="repo" x="60" y="132" width="18" height="18" rx="4"/>
+  <text class="leg" x="86" y="146">repo and CI</text>
+  <rect class="run" x="210" y="132" width="18" height="18" rx="4"/>
+  <text class="leg" x="236" y="146">runtime (agent loop, ai CLI)</text>
+  <rect class="data" x="460" y="132" width="18" height="18" rx="4"/>
+  <text class="leg" x="486" y="146">data engine</text>
+  <rect class="rel" x="610" y="132" width="18" height="18" rx="4"/>
+  <text class="leg" x="636" y="146">model and release</text>
+
+  <!-- Row 1 -->
+  <!-- Phase 0 -->
+  <rect class="repo" x="60" y="190" width="272" height="205" rx="10" stroke="#ffffff" stroke-width="3"/>
+  <rect x="268" y="200" width="52" height="22" rx="11" fill="#ffffff"/>
+  <text class="now" x="294" y="216" text-anchor="middle">NOW</text>
+  <text class="pn" x="76" y="216">PHASE 0</text>
+  <text class="ti" x="76" y="240">Foundations</text>
+  <text class="tx" x="76" y="266">plan + CLAUDE.md in git</text>
+  <text class="tx" x="76" y="288">tag v1 · shared/ · v2/ skeleton</text>
+  <text class="tx" x="76" y="310">CI: tests + security checks</text>
+  <line class="div" x1="76" y1="326" x2="316" y2="326"/>
+  <text class="dh" x="76" y="348">Decide first</text>
+  <text class="dx" x="76" y="368">nothing new: this design</text>
+
+  <!-- Phase 1 -->
+  <rect class="run" x="362" y="190" width="272" height="205" rx="10"/>
+  <text class="pn" x="378" y="216">PHASE 1</text>
+  <text class="ti" x="378" y="240">Tool set + JSON reply</text>
+  <text class="tx" x="378" y="266">a tool for each loop step</text>
+  <text class="tx" x="378" y="288">the model's JSON reply format</text>
+  <text class="tx" x="378" y="310">parser + tests</text>
+  <line class="div" x1="378" y1="326" x2="618" y2="326"/>
+  <text class="dh" x="378" y="348">Decide first</text>
+  <text class="dx" x="378" y="368">which tools · reply shape</text>
+  <text class="dx" x="378" y="386">strict or lenient parsing</text>
+
+  <!-- Phase 2 -->
+  <rect class="data" x="664" y="190" width="272" height="205" rx="10"/>
+  <text class="pn" x="680" y="216">PHASE 2</text>
+  <text class="ti" x="680" y="240">Fault catalog</text>
+  <text class="tx" x="680" y="266">~100 faults, one JSON each</text>
+  <text class="tx" x="680" y="288">inject · symptom · fix · check</text>
+  <text class="tx" x="680" y="310">train / benchmark split</text>
+  <line class="div" x1="680" y1="326" x2="920" y2="326"/>
+  <text class="dh" x="680" y="348">Decide first</text>
+  <text class="dx" x="680" y="368">categories and counts</text>
+  <text class="dx" x="680" y="386">how variants are made</text>
+
+  <!-- Phase 3 -->
+  <rect class="run" x="966" y="190" width="272" height="205" rx="10"/>
+  <text class="pn" x="982" y="216">PHASE 3</text>
+  <text class="ti" x="982" y="240">Observe tools</text>
+  <text class="tx" x="982" y="266">read-only collectors</text>
+  <text class="tx" x="982" y="288">journalctl, systemctl, df, ...</text>
+  <text class="tx" x="982" y="310">output fits the context</text>
+  <line class="div" x1="982" y1="326" x2="1222" y2="326"/>
+  <text class="dh" x="982" y="348">Decide first</text>
+  <text class="dx" x="982" y="368">context budget per tool</text>
+  <text class="dx" x="982" y="386">which commands per category</text>
+
+  <!-- Phase 4 -->
+  <rect class="data" x="1268" y="190" width="272" height="205" rx="10"/>
+  <text class="pn" x="1284" y="216">PHASE 4</text>
+  <text class="ti" x="1284" y="240">Fault injection in VMs</text>
+  <text class="tx" x="1284" y="266">one command: fresh VM →</text>
+  <text class="tx" x="1284" y="288">inject → check → reset</text>
+  <text class="tx" x="1284" y="310">every fault reproducible</text>
+  <line class="div" x1="1284" y1="326" x2="1524" y2="326"/>
+  <text class="dh" x="1284" y="348">Decide first</text>
+  <text class="dx" x="1284" y="368">QEMU/KVM, Vagrant or Incus</text>
+  <text class="dx" x="1284" y="386">base image, reset method</text>
+
+  <!-- Row 2 -->
+  <!-- Phase 5 -->
+  <rect class="data" x="60" y="470" width="272" height="205" rx="10"/>
+  <text class="pn" x="76" y="496">PHASE 5</text>
+  <text class="ti" x="76" y="520">Traces and benchmark</text>
+  <text class="tx" x="76" y="546">a correct trace per fault</text>
+  <text class="tx" x="76" y="568">dataset + held-out benchmark</text>
+  <text class="tx" x="76" y="590">generic Qwen3 baseline</text>
+  <line class="div" x1="76" y1="606" x2="316" y2="606"/>
+  <text class="dh" x="76" y="628">Decide first</text>
+  <text class="dx" x="76" y="648">who writes the traces</text>
+
+  <!-- Phase 6 -->
+  <rect class="rel" x="362" y="470" width="272" height="205" rx="10"/>
+  <text class="pn" x="378" y="496">PHASE 6</text>
+  <text class="ti" x="378" y="520">Fine-tune + evaluate</text>
+  <text class="tx" x="378" y="546">QLoRA (Unsloth), RTX 5050</text>
+  <text class="tx" x="378" y="568">0.6B · 1.7B · 4B → GGUF Q4</text>
+  <text class="tx" x="378" y="590">measured on 8 GB, CPU only</text>
+  <line class="div" x1="378" y1="606" x2="618" y2="606"/>
+  <text class="dh" x="378" y="628">Decide first</text>
+  <text class="dx" x="378" y="648">1.7B or 4B, from the numbers</text>
+
+  <!-- Phase 7 -->
+  <rect class="rel" x="664" y="470" width="272" height="205" rx="10"/>
+  <text class="pn" x="680" y="496">PHASE 7</text>
+  <text class="ti" x="680" y="520">Package</text>
+  <text class="tx" x="680" y="546">ai CLI + llama-server unit</text>
+  <text class="tx" x="680" y="568">Debian 13 ISO (live-build)</text>
+  <text class="tx" x="680" y="590">install on other distros</text>
+  <line class="div" x1="680" y1="606" x2="920" y2="606"/>
+  <text class="dh" x="680" y="628">Decide first</text>
+  <text class="dx" x="680" y="648">how zkzk_shared ships</text>
+  <text class="dx" x="680" y="666">install method on other distros</text>
+
+  <!-- Phase 8 -->
+  <rect class="rel" x="966" y="470" width="272" height="205" rx="10"/>
+  <text class="pn" x="982" y="496">PHASE 8</text>
+  <text class="ti" x="982" y="520">Publish</text>
+  <text class="tx" x="982" y="546">GitHub · Hugging Face</text>
+  <text class="tx" x="982" y="568">docs: md, pdf, docx</text>
+  <text class="tx" x="982" y="590">Colab training guide</text>
+  <line class="div" x1="982" y1="606" x2="1222" y2="606"/>
+  <text class="dh" x="982" y="628">Decide first</text>
+  <text class="dx" x="982" y="648">release tag names</text>
+  <text class="dx" x="982" y="666">Hugging Face names</text>
+
+  <!-- Phase 9 -->
+  <rect class="repo" x="1268" y="470" width="272" height="205" rx="10"/>
+  <text class="pn" x="1284" y="496">PHASE 9</text>
+  <text class="ti" x="1284" y="520">Move v1 into v1/</text>
+  <text class="tx" x="1284" y="546">git mv, history kept</text>
+  <text class="tx" x="1284" y="568">v1 imports zkzk_shared</text>
+  <text class="tx" x="1284" y="590">links point to tag v1</text>
+  <line class="div" x1="1284" y1="606" x2="1524" y2="606"/>
+  <text class="dh" x="1284" y="628">Decide first</text>
+  <text class="dx" x="1284" y="648">who makes the v1 commits</text>
+  <text class="dx" x="1284" y="666">(never a Claude trailer)</text>
+
+  <!-- arrows -->
+  <line class="line" x1="336" y1="292" x2="358" y2="292" marker-end="url(#arrow)"/>
+  <line class="line" x1="638" y1="292" x2="660" y2="292" marker-end="url(#arrow)"/>
+  <line class="line" x1="940" y1="292" x2="962" y2="292" marker-end="url(#arrow)"/>
+  <line class="line" x1="1242" y1="292" x2="1264" y2="292" marker-end="url(#arrow)"/>
+  <path class="line" d="M 1404 401 V 432 H 196 V 464" marker-end="url(#arrow)"/>
+  <line class="line" x1="336" y1="572" x2="358" y2="572" marker-end="url(#arrow)"/>
+  <line class="line" x1="638" y1="572" x2="660" y2="572" marker-end="url(#arrow)"/>
+  <line class="line" x1="940" y1="572" x2="962" y2="572" marker-end="url(#arrow)"/>
+  <line class="line" x1="1242" y1="572" x2="1264" y2="572" marker-end="url(#arrow)"/>
+
+  <text class="note" x="60" y="725">Phase 9 is last by choice (Option B). Judging is finished, so it can move earlier whenever you say.</text>
+  <text class="note" x="60" y="750">How each step inside a phase runs, and the commit rules: 05-how-a-step-runs.svg</text>
+</svg>

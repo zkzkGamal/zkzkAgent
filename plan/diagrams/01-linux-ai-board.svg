@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060" role="img" aria-labelledby="t d">
+  <title id="t">Linux AI: self-healing Linux, open source</title>
+  <desc id="d">The plan board: the agent loop on the user's machine, the data engine, and the model and release pipeline.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#262626" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#e6e6e6" stroke-width="1.5"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "DejaVu Sans", "Liberation Sans", Arial, sans-serif; }
+      .h1 { font-size: 40px; font-weight: 600; fill: #f2f2f2; }
+      .sub { font-size: 16px; fill: #cfcfcf; }
+      .sec { font-size: 15px; fill: #d4d4d4; }
+      .bt { font-size: 16px; font-weight: 700; fill: #141414; }
+      .bx { font-size: 14px; fill: #1e1e1e; }
+      .ct { font-size: 14px; font-weight: 700; fill: #141414; }
+      .cx { font-size: 12px; fill: #1e1e1e; }
+      .note { font-size: 13.5px; fill: #cfcfcf; }
+      .lbl { font-size: 13px; fill: #e6e6e6; }
+      .h2 { font-size: 26px; font-weight: 600; fill: #f2f2f2; }
+      .q { font-size: 16px; fill: #ececec; }
+      .qs { font-size: 13.5px; fill: #a8a8a8; }
+      .box { fill: #d6d6d6; }
+      .frame { fill: #212121; stroke: #3a3a3a; stroke-width: 1.5; }
+      .line { stroke: #e6e6e6; stroke-width: 1.5; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1060" fill="#1c1c1c"/>
+  <rect width="1600" height="1060" fill="url(#grid)"/>
+
+  <!-- Title -->
+  <text class="h1" x="60" y="80">Linux AI: self-healing Linux, open source</text>
+  <text class="sub" x="60" y="116">A small local model inside Linux that traces your machine's problems, fixes them by itself, and explains each step so you learn Linux too.</text>
+  <text class="sub" x="60" y="141">Free for everyone (Apache 2.0) · fully offline, no telemetry · runs on 8 GB RAM with CPU only</text>
+
+  <!-- 1 · Agent loop -->
+  <text class="sec" x="64" y="192">1 · Agent loop (on the user's machine)</text>
+  <rect class="frame" x="60" y="205" width="720" height="470" rx="14"/>
+
+  <rect class="box" x="100" y="245" width="180" height="95" rx="10"/>
+  <text class="bt" x="190" y="277" text-anchor="middle">Observe</text>
+  <text class="bx" x="190" y="300" text-anchor="middle">logs, services,</text>
+  <text class="bx" x="190" y="320" text-anchor="middle">disk, RAM, network</text>
+
+  <rect class="box" x="330" y="245" width="180" height="95" rx="10"/>
+  <text class="bt" x="420" y="277" text-anchor="middle">Hypothesize</text>
+  <text class="bx" x="420" y="300" text-anchor="middle">ranked likely</text>
+  <text class="bx" x="420" y="320" text-anchor="middle">causes</text>
+
+  <rect class="box" x="560" y="245" width="180" height="95" rx="10"/>
+  <text class="bt" x="650" y="277" text-anchor="middle">Probe</text>
+  <text class="bx" x="650" y="300" text-anchor="middle">read-only</text>
+  <text class="bx" x="650" y="320" text-anchor="middle">commands only</text>
+
+  <rect class="box" x="100" y="445" width="180" height="95" rx="10"/>
+  <text class="bt" x="190" y="477" text-anchor="middle">Verify</text>
+  <text class="bx" x="190" y="500" text-anchor="middle">then explain</text>
+  <text class="bx" x="190" y="520" text-anchor="middle">each step</text>
+
+  <rect x="330" y="445" width="180" height="95" rx="10" fill="#f6d31c"/>
+  <text class="bt" x="420" y="477" text-anchor="middle">Fix</text>
+  <text class="bx" x="420" y="500" text-anchor="middle">ask first if risky</text>
+  <text class="bx" x="420" y="520" text-anchor="middle">or dangerous</text>
+
+  <rect x="560" y="445" width="180" height="95" rx="10" fill="#f6d31c"/>
+  <text class="bt" x="650" y="477" text-anchor="middle">Snapshot</text>
+  <text class="bx" x="650" y="500" text-anchor="middle">btrfs / Timeshift</text>
+  <text class="bx" x="650" y="520" text-anchor="middle">before any write</text>
+
+  <line class="line" x1="286" y1="292" x2="324" y2="292" marker-end="url(#arrow)"/>
+  <line class="line" x1="516" y1="292" x2="554" y2="292" marker-end="url(#arrow)"/>
+  <line class="line" x1="650" y1="346" x2="650" y2="439" marker-end="url(#arrow)"/>
+  <line class="line" x1="554" y1="492" x2="516" y2="492" marker-end="url(#arrow)"/>
+  <line class="line" x1="324" y1="492" x2="286" y2="492" marker-end="url(#arrow)"/>
+  <line class="line" x1="190" y1="439" x2="190" y2="346" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+  <rect x="98" y="382" width="184" height="24" rx="4" fill="#212121"/>
+  <text class="lbl" x="190" y="399" text-anchor="middle">not fixed: rollback, retry</text>
+
+  <text class="note" x="100" y="577">Safety tiers (decided by the shared command policy, never by the model)</text>
+  <rect class="box" x="100" y="590" width="200" height="66" rx="8"/>
+  <text class="ct" x="116" y="612">Read-only</text>
+  <text class="cx" x="116" y="630">ps, df, journalctl, cat</text>
+  <text class="cx" x="116" y="646">runs automatically</text>
+  <rect x="320" y="590" width="200" height="66" rx="8" fill="#f6d31c"/>
+  <text class="ct" x="336" y="612">Writes to system</text>
+  <text class="cx" x="336" y="630">configs, services, chmod</text>
+  <text class="cx" x="336" y="646">snapshot first; ask if risky</text>
+  <rect x="540" y="590" width="200" height="66" rx="8" fill="#ef7b6e"/>
+  <text class="ct" x="556" y="612">Dangerous</text>
+  <text class="cx" x="556" y="630">rm, dd, mkfs, partitions</text>
+  <text class="cx" x="556" y="646">needs your explicit yes</text>
+
+  <!-- 2 · Data engine -->
+  <text class="sec" x="824" y="192">2 · Data engine (the heart)</text>
+  <rect class="frame" x="820" y="205" width="720" height="470" rx="14"/>
+
+  <rect x="860" y="245" width="290" height="130" rx="10" fill="#ee9a3e"/>
+  <text class="bt" x="878" y="274">Fault injection in VMs</text>
+  <text class="bx" x="878" y="297">Break things on purpose: full</text>
+  <text class="bx" x="878" y="317">disk, broken nginx config, DNS</text>
+  <text class="bx" x="878" y="337">down, crash-looping service,</text>
+  <text class="bx" x="878" y="357">wrong permissions</text>
+
+  <rect class="box" x="1210" y="245" width="290" height="130" rx="10"/>
+  <text class="bt" x="1355" y="290" text-anchor="middle">Correct traces</text>
+  <text class="bx" x="1355" y="313" text-anchor="middle">observe → probe → fix → verify,</text>
+  <text class="bx" x="1355" y="333" text-anchor="middle">recorded for each fault</text>
+
+  <line class="line" x1="1156" y1="310" x2="1204" y2="310" marker-end="url(#arrow)"/>
+  <path class="line" d="M 1300 381 V 410 H 1005 V 439" marker-end="url(#arrow)"/>
+  <line class="line" x1="1400" y1="381" x2="1400" y2="439" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="860" y="445" width="290" height="100" rx="10"/>
+  <text class="bt" x="1005" y="482" text-anchor="middle">Training data</text>
+  <text class="bx" x="1005" y="505" text-anchor="middle">English, thousands of</text>
+  <text class="bx" x="1005" y="525" text-anchor="middle">clean examples</text>
+
+  <rect class="box" x="1210" y="445" width="290" height="100" rx="10"/>
+  <text class="bt" x="1355" y="482" text-anchor="middle">Benchmark</text>
+  <text class="bx" x="1355" y="505" text-anchor="middle">faults solved out of 100</text>
+  <text class="bx" x="1355" y="525" text-anchor="middle">vs a generic model, published</text>
+
+  <text class="note" x="860" y="595">One effort, two outputs: the same traces train the model and prove it works.</text>
+  <text class="note" x="860" y="619">Benchmark faults are split off before training and never appear in training data.</text>
+
+  <!-- 3 · Model & release -->
+  <text class="sec" x="64" y="717">3 · Model &amp; release</text>
+  <rect class="frame" x="60" y="730" width="1480" height="160" rx="14"/>
+
+  <rect class="box" x="100" y="760" width="240" height="100" rx="10"/>
+  <text class="bt" x="220" y="792" text-anchor="middle">Fine-tune Qwen3</text>
+  <text class="bx" x="220" y="815" text-anchor="middle">QLoRA (Unsloth) on RTX 5050</text>
+  <text class="bx" x="220" y="835" text-anchor="middle">0.6B · 1.7B · 4B</text>
+
+  <rect class="box" x="390" y="760" width="240" height="100" rx="10"/>
+  <text class="bt" x="510" y="792" text-anchor="middle">Export GGUF Q4_K_M</text>
+  <text class="bx" x="510" y="815" text-anchor="middle">~1.1 GB for 1.7B</text>
+  <text class="bx" x="510" y="835" text-anchor="middle">~2.5 GB for 4B</text>
+
+  <rect class="box" x="680" y="760" width="240" height="100" rx="10"/>
+  <text class="bt" x="800" y="792" text-anchor="middle">llama-server + ai CLI</text>
+  <text class="bx" x="800" y="815" text-anchor="middle">systemd service</text>
+  <text class="bx" x="800" y="835" text-anchor="middle">127.0.0.1:8080, offline</text>
+
+  <rect class="box" x="970" y="760" width="240" height="100" rx="10"/>
+  <text class="bt" x="1090" y="792" text-anchor="middle">Debian 13 ISO</text>
+  <text class="bx" x="1090" y="815" text-anchor="middle">live-build</text>
+  <text class="bx" x="1090" y="835" text-anchor="middle">model ships in the ISO</text>
+
+  <rect class="box" x="1260" y="760" width="240" height="100" rx="10"/>
+  <text class="bt" x="1380" y="792" text-anchor="middle">Publish</text>
+  <text class="bx" x="1380" y="815" text-anchor="middle">GitHub, Hugging Face</text>
+  <text class="bx" x="1380" y="835" text-anchor="middle">docs: md, pdf, docx</text>
+
+  <line class="line" x1="346" y1="810" x2="384" y2="810" marker-end="url(#arrow)"/>
+  <line class="line" x1="636" y1="810" x2="674" y2="810" marker-end="url(#arrow)"/>
+  <line class="line" x1="926" y1="810" x2="964" y2="810" marker-end="url(#arrow)"/>
+  <line class="line" x1="1216" y1="810" x2="1254" y2="810" marker-end="url(#arrow)"/>
+
+  <!-- Open questions -->
+  <text class="h2" x="60" y="950">Open questions</text>
+  <text class="q" x="60" y="992">Model size: 1.7B or 4B?</text>
+  <text class="qs" x="60" y="1016">measure both on 8 GB, CPU only</text>
+  <text class="q" x="440" y="992">Base distro: Debian 13?</text>
+  <text class="qs" x="440" y="1016">the default, not final</text>
+  <text class="q" x="820" y="992">Tool schema and JSON reply</text>
+  <text class="qs" x="820" y="1016">define first (Phase 1)</text>
+  <text class="q" x="1200" y="992">Fault catalog</text>
+  <text class="qs" x="1200" y="1016">full list for the VMs (Phase 2)</text>
+</svg>

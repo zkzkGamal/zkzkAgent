@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="680" viewBox="0 0 1600 680" role="img" aria-labelledby="t d">
+  <title id="t">How every step runs, and the commit rules</title>
+  <desc id="d">Every step: Claude proposes, you discuss and OK it, Claude builds on a branch, tests, shows the diff, you OK again, then commit. v1 commits never carry a Claude trailer; v2 commits Claude helped with do.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#262626" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#e6e6e6" stroke-width="1.5"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "DejaVu Sans", "Liberation Sans", Arial, sans-serif; }
+      .h1 { font-size: 34px; font-weight: 600; fill: #f2f2f2; }
+      .sub { font-size: 16px; fill: #cfcfcf; }
+      .n { font-size: 12.5px; font-weight: 700; fill: #3a3a3a; }
+      .bt { font-size: 16px; font-weight: 700; fill: #141414; }
+      .bx { font-size: 13.5px; fill: #1e1e1e; }
+      .sec { font-size: 20px; font-weight: 600; fill: #f2f2f2; }
+      .ct { font-size: 17px; font-weight: 700; fill: #141414; }
+      .cx { font-size: 14.5px; fill: #1e1e1e; }
+      .mono { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 13px; fill: #141414; font-weight: 700; }
+      .lbl { font-size: 13px; fill: #e6e6e6; }
+      .note { font-size: 14px; fill: #cfcfcf; }
+      .line { stroke: #e6e6e6; stroke-width: 1.5; fill: none; }
+      .box { fill: #d6d6d6; }
+      .ok { fill: #f6d31c; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="680" fill="#1c1c1c"/>
+  <rect width="1600" height="680" fill="url(#grid)"/>
+
+  <text class="h1" x="60" y="74">How every step runs</text>
+  <text class="sub" x="60" y="108">Nothing is built or committed without your OK. Claude never pushes unless you ask.</text>
+
+  <!-- flow -->
+  <rect class="box" x="60" y="160" width="166" height="104" rx="10"/>
+  <text class="n" x="74" y="182">1</text>
+  <text class="bt" x="143" y="202" text-anchor="middle">Claude proposes</text>
+  <text class="bx" x="143" y="226" text-anchor="middle">what, which files,</text>
+  <text class="bx" x="143" y="245" text-anchor="middle">which tests</text>
+
+  <rect class="box" x="248" y="160" width="166" height="104" rx="10"/>
+  <text class="n" x="262" y="182">2</text>
+  <text class="bt" x="331" y="202" text-anchor="middle">We discuss</text>
+  <text class="bx" x="331" y="226" text-anchor="middle">you change it</text>
+  <text class="bx" x="331" y="245" text-anchor="middle">or agree</text>
+
+  <rect class="ok" x="436" y="160" width="166" height="104" rx="10"/>
+  <text class="n" x="450" y="182">3</text>
+  <text class="bt" x="519" y="202" text-anchor="middle">Your OK</text>
+  <text class="bx" x="519" y="226" text-anchor="middle">nothing is built</text>
+  <text class="bx" x="519" y="245" text-anchor="middle">before this</text>
+
+  <rect class="box" x="624" y="160" width="166" height="104" rx="10"/>
+  <text class="n" x="638" y="182">4</text>
+  <text class="bt" x="707" y="202" text-anchor="middle">Build</text>
+  <text class="bx" x="707" y="226" text-anchor="middle">on a branch</text>
+  <text class="bx" x="707" y="245" text-anchor="middle">v2-phase-N-name</text>
+
+  <rect class="box" x="812" y="160" width="166" height="104" rx="10"/>
+  <text class="n" x="826" y="182">5</text>
+  <text class="bt" x="895" y="202" text-anchor="middle">Test + check</text>
+  <text class="bx" x="895" y="226" text-anchor="middle">all test suites,</text>
+  <text class="bx" x="895" y="245" text-anchor="middle">security checks</text>
+
+  <rect class="box" x="1000" y="160" width="166" height="104" rx="10"/>
+  <text class="n" x="1014" y="182">6</text>
+  <text class="bt" x="1083" y="202" text-anchor="middle">Show you</text>
+  <text class="bx" x="1083" y="226" text-anchor="middle">the diff and</text>
+  <text class="bx" x="1083" y="245" text-anchor="middle">the test results</text>
+
+  <rect class="ok" x="1188" y="160" width="166" height="104" rx="10"/>
+  <text class="n" x="1202" y="182">7</text>
+  <text class="bt" x="1271" y="202" text-anchor="middle">Your OK</text>
+  <text class="bx" x="1271" y="226" text-anchor="middle">nothing is</text>
+  <text class="bx" x="1271" y="245" text-anchor="middle">committed before</text>
+
+  <rect x="1376" y="160" width="166" height="104" rx="10" fill="#8ec5f0"/>
+  <text class="n" x="1390" y="182">8</text>
+  <text class="bt" x="1459" y="202" text-anchor="middle">Commit</text>
+  <text class="bx" x="1459" y="226" text-anchor="middle">then you merge</text>
+  <text class="bx" x="1459" y="245" text-anchor="middle">and push</text>
+
+  <line class="line" x1="230" y1="212" x2="244" y2="212" marker-end="url(#arrow)"/>
+  <line class="line" x1="418" y1="212" x2="432" y2="212" marker-end="url(#arrow)"/>
+  <line class="line" x1="606" y1="212" x2="620" y2="212" marker-end="url(#arrow)"/>
+  <line class="line" x1="794" y1="212" x2="808" y2="212" marker-end="url(#arrow)"/>
+  <line class="line" x1="982" y1="212" x2="996" y2="212" marker-end="url(#arrow)"/>
+  <line class="line" x1="1170" y1="212" x2="1184" y2="212" marker-end="url(#arrow)"/>
+  <line class="line" x1="1358" y1="212" x2="1372" y2="212" marker-end="url(#arrow)"/>
+
+  <!-- loops back -->
+  <path class="line" d="M 519 270 V 300 H 143 V 270" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+  <text class="lbl" x="331" y="320" text-anchor="middle">not OK: Claude changes the proposal</text>
+  <path class="line" d="M 1271 270 V 300 H 707 V 270" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+  <text class="lbl" x="989" y="320" text-anchor="middle">not OK: Claude fixes it, tests again</text>
+
+  <!-- commit rules -->
+  <text class="sec" x="60" y="395">Commit rules</text>
+
+  <rect x="60" y="415" width="470" height="160" rx="10" fill="#d6d6d6"/>
+  <text class="ct" x="80" y="447">Touches v1 files (zkzkAgent)</text>
+  <text class="cx" x="80" y="477">No Claude trailer, ever. You built v1.</text>
+  <text class="cx" x="80" y="502">Never mixed with v2 changes in one commit.</text>
+  <text class="cx" x="80" y="527">v1 history is never rewritten without your OK.</text>
+  <text class="cx" x="80" y="552">Includes the Phase 9 move.</text>
+
+  <rect x="565" y="415" width="470" height="160" rx="10" fill="#ee9a3e"/>
+  <text class="ct" x="585" y="447">v2/, shared/, plan/, CI: Claude helped</text>
+  <text class="cx" x="585" y="477">The commit message ends with:</text>
+  <rect x="585" y="491" width="430" height="34" rx="6" fill="#fbe3c6"/>
+  <text class="mono" x="597" y="513">Co-Authored-By: Claude &lt;noreply@anthropic.com&gt;</text>
+  <text class="cx" x="585" y="557">Exactly this line, nothing else added.</text>
+
+  <rect x="1070" y="415" width="470" height="160" rx="10" fill="#8ec5f0"/>
+  <text class="ct" x="1090" y="447">You wrote it alone</text>
+  <text class="cx" x="1090" y="477">No trailer.</text>
+
+  <text class="note" x="60" y="622">Commit style follows the repo: feat(v2): …  feat(shared): …  docs(plan): …  ci: …</text>
+  <text class="note" x="60" y="647">Branches: v2-phase-&lt;N&gt;-&lt;name&gt;, one per phase or step.</text>
+</svg>

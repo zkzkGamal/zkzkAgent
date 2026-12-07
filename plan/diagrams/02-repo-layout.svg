@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="930" viewBox="0 0 1600 930" role="img" aria-labelledby="t d">
+  <title id="t">Repo layout: v1, v2 and shared</title>
+  <desc id="d">Now until Phase 9, v1 stays at the repo root next to shared/ and v2/. In Phase 9 v1 moves into v1/ with git mv.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#262626" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#e6e6e6" stroke-width="1.5"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "DejaVu Sans", "Liberation Sans", Arial, sans-serif; }
+      .h1 { font-size: 34px; font-weight: 600; fill: #f2f2f2; }
+      .sub { font-size: 16px; fill: #cfcfcf; }
+      .sec { font-size: 17px; font-weight: 600; fill: #e6e6e6; }
+      .nm { font-size: 16px; font-weight: 700; fill: #141414; }
+      .ds { font-size: 14px; fill: #1e1e1e; }
+      .mono { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 13px; fill: #1e1e1e; }
+      .nmL { font-size: 16px; font-weight: 700; fill: #ececec; }
+      .dsL { font-size: 14px; fill: #cfcfcf; }
+      .note { font-size: 13.5px; fill: #cfcfcf; }
+      .lbl { font-size: 14px; fill: #e6e6e6; }
+      .frame { fill: #212121; stroke: #3a3a3a; stroke-width: 1.5; }
+      .line { stroke: #e6e6e6; stroke-width: 1.5; fill: none; }
+      .doc { fill: #2b2b2b; stroke: #555; stroke-width: 1; }
+      .v1 { fill: #d6d6d6; }
+      .v2 { fill: #ee9a3e; }
+      .sh { fill: #8ec5f0; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="930" fill="#1c1c1c"/>
+  <rect width="1600" height="930" fill="url(#grid)"/>
+
+  <text class="h1" x="60" y="74">Repo layout: v1, v2 and shared</text>
+  <text class="sub" x="60" y="108">Option B: build shared/ and v2/ first. v1 stays at the repo root, untouched, and moves into v1/ in the last phase (Phase 9).</text>
+
+  <!-- Left: now -->
+  <text class="sec" x="64" y="160">Phases 0–8 (now)</text>
+  <rect class="frame" x="60" y="172" width="660" height="560" rx="14"/>
+
+  <rect class="doc" x="90" y="200" width="600" height="56" rx="8"/>
+  <text class="nmL" x="108" y="234">CLAUDE.md</text>
+  <text class="dsL" x="240" y="234">rules for Claude, repo-wide</text>
+
+  <rect class="doc" x="90" y="268" width="600" height="56" rx="8"/>
+  <text class="nmL" x="108" y="302">plan/</text>
+  <text class="dsL" x="240" y="302">design, implementation plans, checklist, tests, diagrams</text>
+
+  <rect class="sh" x="90" y="336" width="600" height="56" rx="8"/>
+  <text class="nm" x="108" y="370">shared/</text>
+  <text class="ds" x="240" y="370">zkzk_shared: DDD layers, standard library only</text>
+
+  <rect class="v2" x="90" y="404" width="600" height="56" rx="8"/>
+  <text class="nm" x="108" y="438">v2/</text>
+  <text class="ds" x="240" y="438">Linux AI: being built, phase by phase</text>
+
+  <rect class="v1" x="90" y="472" width="600" height="232" rx="8" stroke="#8a8a8a" stroke-width="2" stroke-dasharray="8 6"/>
+  <text class="nm" x="108" y="504">v1: zkzkAgent, at the repo root</text>
+  <text class="mono" x="108" y="536">agent_nodes/  core/  models/  tools_module/</text>
+  <text class="mono" x="108" y="558">prompts/  chat_cli/  modules/  preprocessing/</text>
+  <text class="mono" x="108" y="580">benchmark/  tests/  docs/  media/</text>
+  <text class="mono" x="108" y="602">main.py  readme.md  cli.sh  install.sh</text>
+  <text class="mono" x="108" y="624">Dockerfile  compose.yml  nosana-ollama.json</text>
+  <text class="ds" x="108" y="660">Frozen: no changes. Published article links</text>
+  <text class="ds" x="108" y="681">to blob/main/... keep working.</text>
+
+  <!-- Middle arrow -->
+  <line class="line" x1="732" y1="452" x2="868" y2="452" marker-end="url(#arrow)" stroke-width="2"/>
+  <text class="lbl" x="800" y="436" text-anchor="middle">Phase 9</text>
+  <text class="note" x="800" y="478" text-anchor="middle">git mv</text>
+  <text class="note" x="800" y="497" text-anchor="middle">history kept</text>
+
+  <!-- Right: after Phase 9 -->
+  <text class="sec" x="884" y="160">After Phase 9</text>
+  <rect class="frame" x="880" y="172" width="660" height="560" rx="14"/>
+
+  <rect class="doc" x="910" y="200" width="600" height="56" rx="8"/>
+  <text class="nmL" x="928" y="234">CLAUDE.md</text>
+  <text class="dsL" x="1060" y="234">rules for Claude, repo-wide</text>
+
+  <rect class="doc" x="910" y="268" width="600" height="56" rx="8"/>
+  <text class="nmL" x="928" y="302">plan/</text>
+  <text class="dsL" x="1060" y="302">design, implementation plans, checklist, tests, diagrams</text>
+
+  <rect class="sh" x="910" y="336" width="600" height="56" rx="8"/>
+  <text class="nm" x="928" y="370">shared/</text>
+  <text class="ds" x="1060" y="370">zkzk_shared: used by v1 and v2</text>
+
+  <rect class="v1" x="910" y="404" width="600" height="56" rx="8"/>
+  <text class="nm" x="928" y="438">v1/</text>
+  <text class="ds" x="1060" y="438">zkzkAgent, with its full git history</text>
+
+  <rect class="v2" x="910" y="472" width="600" height="56" rx="8"/>
+  <text class="nm" x="928" y="506">v2/</text>
+  <text class="ds" x="1060" y="506">Linux AI</text>
+
+  <rect class="doc" x="910" y="540" width="600" height="56" rx="8"/>
+  <text class="nmL" x="928" y="574">readme.md</text>
+  <text class="dsL" x="1060" y="574">what v1 and v2 are, links to both</text>
+
+  <text class="note" x="910" y="640">Readme and drafts link to the tag v1 (same commit as v3.3),</text>
+  <text class="note" x="910" y="662">so those links never break again. Links inside published</text>
+  <text class="note" x="910" y="684">articles need one edit on HackerNoon.</text>
+
+  <!-- Bottom: who imports shared -->
+  <text class="sec" x="64" y="778">Who imports shared/</text>
+  <rect class="frame" x="60" y="790" width="1480" height="112" rx="14"/>
+
+  <rect class="v1" x="170" y="818" width="260" height="56" rx="8"/>
+  <text class="nm" x="300" y="852" text-anchor="middle">v1 (zkzkAgent)</text>
+
+  <rect class="sh" x="670" y="818" width="260" height="56" rx="8"/>
+  <text class="nm" x="800" y="852" text-anchor="middle">shared/ (zkzk_shared)</text>
+
+  <rect class="v2" x="1170" y="818" width="260" height="56" rx="8"/>
+  <text class="nm" x="1300" y="852" text-anchor="middle">v2 (Linux AI)</text>
+
+  <line class="line" x1="436" y1="846" x2="664" y2="846" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+  <text class="note" x="550" y="836" text-anchor="middle">from Phase 9</text>
+  <line class="line" x1="1164" y1="846" x2="936" y2="846" marker-end="url(#arrow)"/>
+  <text class="note" x="1050" y="836" text-anchor="middle">from Phase 0</text>
+  <text class="note" x="800" y="895" text-anchor="middle">shared/ never imports v1 or v2</text>
+</svg>
