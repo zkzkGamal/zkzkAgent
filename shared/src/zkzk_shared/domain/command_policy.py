@@ -22,6 +22,7 @@ import enum
 import shlex
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Protocol
 
 # Read-only commands (plus mkdir) run without asking. Everything else goes
@@ -81,6 +82,17 @@ class CommandPolicy:
     # programs that are plain writes
     writes: frozenset[str] = frozenset()
 
+    def __post_init__(self) -> None:
+        # Frozen means frozen: keep read-only copies, so no caller can widen the policy
+        # later, through the policy or through the dict and sets it was built from.
+        set_ = object.__setattr__  # the dataclass is frozen, so plain assignment is refused
+        set_(self, "read_only", frozenset(self.read_only))
+        set_(self, "literal_args", frozenset(self.literal_args))
+        set_(self, "writes", frozenset(self.writes))
+        set_(self, "option_rules", MappingProxyType(
+            {program: frozenset(options) for program, options in self.option_rules.items()}
+        ))
+
     def classify(self, command: str, paths: Paths) -> Verdict:
         """The tier of `command`, and for READ_ONLY the argv to run without a shell."""
         command = command.strip()
@@ -131,8 +143,10 @@ def _dangerous(reason: str) -> Verdict:
     return Verdict(Tier.DANGEROUS, None, reason)
 
 
-# v1's gate, exactly. mkdir is in SAFE_COMMANDS, so here it is READ_ONLY even
-# though it writes: v1 runs it without asking. v2's own policy (Phase 3) leaves it out.
+# v1's gate, exactly: for v1 only, never for v2. Like v1, its READ_ONLY tier runs some
+# writes without asking: mkdir, `date -s`/`--set`, `hostname NAME`, `file -C`. v1 runs as
+# a normal user, so date and hostname fail there without root; v2 may run as root.
+# v2's own policy (Phase 3) leaves mkdir out and rejects those forms.
 V1_POLICY = CommandPolicy(
     read_only=SAFE_COMMANDS,
     option_rules={"find": FIND_READ_ONLY},

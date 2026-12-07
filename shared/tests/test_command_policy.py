@@ -58,3 +58,16 @@ def test_home_and_globs_go_through_paths():
     assert V1_POLICY.classify("find ~ -name *.txt", paths).argv == (
         "find", "/home/user", "-name", "*.txt",  # find matches patterns itself
     )
+
+
+def test_policy_cannot_be_loosened_after_it_is_made():
+    # A frozen safety policy must stay frozen: no caller can widen it later.
+    with pytest.raises(TypeError):
+        V1_POLICY.option_rules["find"] = frozenset({"-delete"})
+    rules = {"ls": frozenset({"-l"})}
+    names = {"ls"}
+    policy = CommandPolicy(read_only=names, option_rules=rules)
+    rules["ls"] = frozenset({"-l", "--evil"})  # changing the caller's own objects later...
+    names.add("rm")
+    assert policy.classify("ls --evil", NO_FILES).tier is Tier.DANGEROUS  # ...changes nothing
+    assert policy.classify("rm x", NO_FILES).tier is Tier.DANGEROUS
