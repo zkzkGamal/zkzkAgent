@@ -45,6 +45,7 @@ CLAUDE.md §11 says to define the tool schema first: "everything else builds on 
 | D8 | Actions per reply | Up to **3 read-only** commands per probe or verify reply; a fix is always **one** command. |
 | D9 | Mixed batch | A probe or verify containing any command not rated READ_ONLY is a bad reply ("writes must be alone"); nothing in it runs. |
 | D10 | `safe_json_parse` | Stays in v1. v2 parses strictly; nothing to repair. |
+| D11 | Characters in commands | Any visible Unicode is allowed, so file names in Arabic or any other script work; hidden and control characters are rejected (§10). Lookalikes such as `lѕ` (Cyrillic ѕ) can't run automatically, because the policy doesn't know the program, but they could look like `ls`, so Phase 7's approval screen flags non-ASCII characters in a command before the user approves (decided 2026-12-07, Task 3). |
 
 ## 5. Approaches considered
 

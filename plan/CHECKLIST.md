@@ -119,6 +119,7 @@ Decide first:
 Build:
 - [ ] Write the Phase 7 implementation plan
 - [ ] `ai` CLI with the agent loop
+- [ ] The approval screen flags non-ASCII characters in a command before you say yes (lookalikes such as `lѕ`; Phase 1 design D11)
 - [ ] `llama-server` built static, systemd unit on `127.0.0.1:8080`
 - [ ] Debian 13 ISO via live-build, model at `/usr/share/linux-ai/model.gguf`
 
