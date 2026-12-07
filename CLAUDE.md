@@ -129,8 +129,8 @@ bandit -r shared/src v2/src && semgrep scan --config p/python --metrics=off shar
 # The workflow files themselves (offline: no GitHub API calls)
 zizmor --offline .github/workflows/ .github/dependabot.yml
 
-# Hidden Unicode in rules, docs, code and config (Rules File Backdoor, Trojan Source) — must return nothing
-grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" .
+# Hidden Unicode in rules, docs, code and config (Rules File Backdoor, Trojan Source, invisible tag characters) — must return nothing
+grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" .
 ```
 
 - Pin dependencies with hashes: `pip-compile --generate-hashes`. GitHub Actions are pinned to full commit SHAs; Dependabot bumps them monthly, 7 days after a release.

@@ -86,7 +86,7 @@ jobs:
       - name: No hidden Unicode in text files
         run: |
           status=0
-          grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
+          grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
           if [ "$status" -eq 0 ]; then echo "::error::Hidden Unicode characters (CLAUDE.md §10)"; exit 1; fi
           if [ "$status" -gt 1 ]; then echo "::error::grep failed"; exit 1; fi
 
