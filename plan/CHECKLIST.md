@@ -106,6 +106,7 @@ Build:
 - [ ] Write the Phase 6 implementation plan
 - [ ] QLoRA (or 16-bit LoRA where Unsloth advises it) with Unsloth on the RTX 5050 (PyTorch on CUDA 12.8+)
 - [ ] Export GGUF Q4_K_M
+- [ ] Send `REPLY_SCHEMA` to the llama-server we build and check it is accepted; time replies on the 8 GB laptop (the 800-character `summary` limit makes the biggest grammar; Phase 1 Task 4)
 - [ ] Evaluate on an 8 GB, CPU-only machine: speed and faults solved
 
 Done when: the eval report compares our model with the generic one.
