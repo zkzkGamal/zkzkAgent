@@ -146,11 +146,11 @@ v2/
 ├── LICENSE              Apache-2.0
 ├── README.md
 ├── src/linux_ai/        the runtime: stdlib + zkzk_shared only
-│   ├── domain/          Fault, Trace, Step, Hypothesis, Decision (the model's JSON reply), Tier
+│   ├── domain/          Step, Decision (the model's JSON reply), its schema and checks; later Trace
 │   ├── application/     the agent loop and its ports: Model, Shell, Snapshot
 │   ├── infrastructure/  llama-server client (urllib, 127.0.0.1 only), subprocess shell, btrfs/Timeshift snapshots
 │   └── interfaces/cli/  the `ai` command (also installed as `linux-ai`)
-├── data_engine/         VM fault injection and trace recording (dev only, has deps)
+├── data_engine/         the fault catalog; VM fault injection and trace recording (dev only, never installed, has deps)
 ├── training/            QLoRA scripts and the Colab notebook (dev only, has deps)
 ├── benchmark/           faults solved out of 100 (dev only)
 ├── packaging/           systemd unit for llama-server, live-build config for the ISO
@@ -172,7 +172,7 @@ Safety tiers come from `zkzk_shared.domain.command_policy`:
 
 ### 7.2 Data engine
 
-Break VMs on purpose, record the correct trace (observe → probe → fix → verify) for each fault. The same traces become the training data and the benchmark. Faults and their variants are split **before** any training: benchmark faults never appear in training data.
+Break VMs on purpose, record the correct trace (observe → probe → fix → verify) for each fault. The same traces become the training data and the benchmark. Faults and their variants are split **before** any training: benchmark faults never appear in training data. The catalog's format, its 100 types and the split are in the [Phase 2 design](2026-12-17-phase-2-fault-catalog-design.md).
 
 ### 7.3 Model and release
 
@@ -188,9 +188,9 @@ Every phase starts with a short discussion of its open questions and ends with Z
 |---|---|---|---|---|
 | 0 | Foundations | Plan files and CLAUDE.md in git; tag `v1`; `shared/` with the policy and `strip_think_tags`; `v2/` skeleton with `ai --version`; CI | All three test suites green; CI green; no v1 file changed | — (this design) |
 | 1 | Tool set and JSON reply format | `v2/docs/tool-schema.md`; domain types and parser with tests | Every board step maps to a tool; parser rejects bad replies | Which tools; reply shape; where the "why" goes; strict or lenient parsing |
-| 2 | Fault catalog | One JSON file per fault, plus the catalog doc | ~100 faults planned across categories; each has inject, symptom, fix, check | Categories and counts; how variants are made; train/benchmark split |
+| 2 | Fault catalog | The list of 100 fault types with the split drawn; 22 fault files; the catalog doc | 100 types listed and split; 22 files written and checked as text | Categories and counts; how variants are made; train/benchmark split |
 | 3 | Observe tools | Read-only collectors with output size limits | Run on the dev machine and in a VM; output fits the context budget | Context budget per tool; which commands per category |
-| 4 | Fault injection in VMs | One command: fresh VM → inject → check symptom → reset | Every catalog fault reproducible from a clean VM | VM tool (QEMU/KVM + libvirt, Vagrant, Incus); base image; reset method |
+| 4 | Fault injection in VMs | One command: fresh VM → inject → check symptom → reset; the other 78 fault files | Every catalog fault reproducible from a clean VM | VM tool (QEMU/KVM + libvirt, Vagrant, Incus); base image; reset method |
 | 5 | Traces → dataset + benchmark | Dataset (train/held-out) and benchmark runner | Held-out set never seen in training; generic-model baseline scored | Who writes the traces (scripted, by hand, or a larger local model checked in the VM) |
 | 6 | Fine-tune and evaluate | GGUF Q4_K_M models; eval report | Measured on an 8 GB CPU-only machine: speed and faults solved | Which candidate (CLAUDE.md §6, §11); hyperparameters after the first run |
 | 7 | Package | `ai` CLI, llama-server systemd unit, Debian 13 ISO, install on existing distros | ISO boots in a VM and fixes a held-out fault | How `zkzk_shared` ships with the CLI (vendored or a .deb); install method on other distros |

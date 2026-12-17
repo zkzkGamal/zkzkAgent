@@ -1,0 +1,48 @@
+{
+  "id": "svc-bad-option",
+  "report": [
+    "The {{app}} service keeps restarting and never works.",
+    "I edited the settings of {{app}} and now its page on port {{port}} doesn't open."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "echo 'OPTIONS=\"--directory {{folder}}\"' > /etc/default/{{app}}",
+    "printf '[Unit]\\nDescription={{app}} pages\\nStartLimitIntervalSec=0\\n[Service]\\nEnvironmentFile=/etc/default/{{app}}\\nExecStart=/usr/bin/python3 -m http.server {{port}} $OPTIONS\\nRestart=always\\nRestartSec=2\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "sed -i 's/--directory/--{{wrong}}/' /etc/default/{{app}}",
+    "systemctl restart {{app}}",
+    "sleep 5"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --max-time 10 http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "sed -i 's/--{{wrong}}/--directory/' /etc/default/{{app}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "test -s {{folder}}/index.html",
+    "systemctl is-enabled --quiet {{app}}"
+  ],
+  "variants": [
+    {"app": "handbook", "folder": "/srv/handbook", "port": "8010", "wrong": "folder"},
+    {"app": "menu", "folder": "/opt/menu/pages", "port": "8020", "wrong": "root"},
+    {"app": "status-page", "folder": "/var/lib/status", "port": "8030", "wrong": "path"},
+    {"app": "timetable", "folder": "/srv/school/timetable", "port": "8040", "wrong": "web-root"},
+    {"app": "gallery", "folder": "/opt/gallery", "port": "8050", "wrong": "docroot"},
+    {"app": "manuals", "folder": "/usr/local/share/manuals", "port": "8060", "wrong": "dirctory"},
+    {"app": "notices", "folder": "/srv/notices/www", "port": "8070", "wrong": "serve"},
+    {"app": "price-list", "folder": "/opt/prices", "port": "8095", "wrong": "dir-name"},
+    {"app": "reports", "folder": "/var/lib/reports/html", "port": "8111", "wrong": "site"}
+  ]
+}

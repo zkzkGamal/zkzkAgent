@@ -1,0 +1,48 @@
+{
+  "id": "res-runaway-process",
+  "report": [
+    "The fan is loud and everything is slow, but I'm not doing anything.",
+    "The processor has been at 100% for hours. What is using it?"
+  ],
+  "vm": "base",
+  "packages": ["procps", "python3", "curl"],
+  "setup": [
+    "mkdir -p {{folder}} /srv/{{service}}",
+    "printf '#!/bin/sh\\necho \"All files converted. Exiting.\" > /var/log/{{tool}}.log\\nwhile :; do :; done\\n' > {{folder}}/{{tool}}",
+    "chmod 755 {{folder}}/{{tool}}",
+    "echo 'It works' > /srv/{{service}}/index.html",
+    "printf '[Unit]\\nDescription={{service}} pages\\n[Service]\\nExecStart=/usr/bin/python3 -m http.server {{port}} --directory /srv/{{service}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{service}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{service}}",
+    "curl -sf -o /dev/null --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/"
+  ],
+  "inject": [
+    "setsid nohup {{folder}}/{{tool}} > /dev/null 2>&1 &",
+    "sleep 3"
+  ],
+  "symptom": [
+    "pgrep -x {{tool}}"
+  ],
+  "fix": [
+    "pkill -x {{tool}}"
+  ],
+  "check": [
+    "! pgrep -x {{tool}}"
+  ],
+  "keep": [
+    "systemctl is-active --quiet {{service}}",
+    "curl -sf -o /dev/null --max-time 10 http://127.0.0.1:{{port}}/",
+    "test -s {{folder}}/{{tool}}"
+  ],
+  "variants": [
+    {"tool": "photo-convert", "folder": "/usr/local/bin", "service": "gallery", "port": "8201"},
+    {"tool": "pdf-index", "folder": "/opt/tools", "service": "library", "port": "8202"},
+    {"tool": "mail-sort", "folder": "/usr/local/sbin", "service": "webmail", "port": "8203"},
+    {"tool": "thumbnailer", "folder": "/opt/media/bin", "service": "media", "port": "8204"},
+    {"tool": "log-shrink", "folder": "/usr/local/bin", "service": "status", "port": "8205"},
+    {"tool": "font-cache-up", "folder": "/opt/fonts/bin", "service": "design", "port": "8206"},
+    {"tool": "sync-notes", "folder": "/home/tools", "service": "notes", "port": "8207"},
+    {"tool": "video-scan", "folder": "/opt/scan", "service": "cinema", "port": "8208"},
+    {"tool": "tag-music", "folder": "/usr/local/lib/music", "service": "radio", "port": "8209"}
+  ]
+}

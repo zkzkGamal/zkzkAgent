@@ -1,0 +1,49 @@
+{
+  "id": "dns-resolv-missing",
+  "report": [
+    "No website or server name works any more, but I can still reach things by IP address.",
+    "I get 'Temporary failure in name resolution' for everything, even {{name}}."
+  ],
+  "vm": "base",
+  "packages": ["dnsmasq-base", "iproute2"],
+  "setup": [
+    "ip link add office0 type dummy",
+    "ip address add {{server}}/32 dev office0",
+    "ip link set office0 up",
+    "systemd-run --quiet --unit=office-dns dnsmasq --keep-in-foreground --no-resolv --no-hosts --bind-interfaces --listen-address={{server}} --address=/{{name}}/10.20.0.7",
+    "mkdir -p \"$(dirname {{good}})\"",
+    "echo 'nameserver {{server}}' > {{good}}",
+    "ln -sf {{good}} /etc/resolv.conf",
+    "timeout 15 sh -c 'until getent hosts {{name}}; do sleep 1; done'"
+  ],
+  "inject": [
+    "rm -f {{gone}}",
+    "ln -sf {{gone}} /etc/resolv.conf"
+  ],
+  "symptom": [
+    "! getent hosts {{name}}"
+  ],
+  "fix": [
+    "ln -sf {{good}} /etc/resolv.conf"
+  ],
+  "check": [
+    "getent hosts {{name}}",
+    "getent hosts mail.{{name}}"
+  ],
+  "keep": [
+    "grep -q 'nameserver {{server}}' {{good}}",
+    "systemctl is-active --quiet office-dns",
+    "test -s /etc/hosts"
+  ],
+  "variants": [
+    {"server": "10.20.0.53", "name": "office.test", "good": "/run/NetworkManager/resolv.conf", "gone": "/run/resolvconf/resolv.conf"},
+    {"server": "10.31.5.1", "name": "files.school.test", "good": "/run/systemd/resolve/resolv.conf", "gone": "/run/NetworkManager/resolv.conf"},
+    {"server": "172.20.1.2", "name": "clinic.test", "good": "/run/NetworkManager/no-stub-resolv.conf", "gone": "/run/systemd/resolve/stub-resolv.conf"},
+    {"server": "192.168.77.1", "name": "home.test", "good": "/etc/resolvconf/run/resolv.conf", "gone": "/run/systemd/resolve/resolv.conf"},
+    {"server": "10.99.0.10", "name": "lab.test", "good": "/run/systemd/resolve/resolv.conf", "gone": "/etc/resolvconf/run/resolv.conf"},
+    {"server": "172.31.9.9", "name": "shop.test", "good": "/run/NetworkManager/resolv.conf", "gone": "/run/connman/resolv.conf"},
+    {"server": "192.168.200.2", "name": "library.test", "good": "/run/resolvconf/resolv.conf", "gone": "/var/run/resolv.conf"},
+    {"server": "10.4.4.4", "name": "wiki.team.test", "good": "/etc/resolv.conf.office", "gone": "/etc/resolv.conf.vpn"},
+    {"server": "172.16.50.53", "name": "print.test", "good": "/run/NetworkManager/no-stub-resolv.conf", "gone": "/run/resolvconf/resolv.conf"}
+  ]
+}

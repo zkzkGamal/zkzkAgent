@@ -36,7 +36,7 @@ optional() {
 # grep exits 1 when nothing matches and 2 on an error: an error must fail the check, not pass it.
 no_network_code() {
     local hits status=0
-    hits=$(grep -rnE "https?://|socket\.|requests\.|urllib" shared/src v2/src --include=*.py) || status=$?
+    hits=$(grep -rnE "https?://|socket\.|requests\.|urllib" shared/src v2/src v2/data_engine --include=*.py) || status=$?
     [ "$status" -le 1 ] || return 1
     hits=$(printf '%s\n' "$hits" | grep -v "127.0.0.1" || true)
     [ -z "$hits" ] || { echo "$hits"; return 1; }
@@ -44,7 +44,7 @@ no_network_code() {
 
 no_hidden_unicode() {
     local status=0
-    grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
+    grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" --include="*.json" . || status=$?
     [ "$status" -eq 1 ]
 }
 
@@ -61,8 +61,8 @@ run "v1 tests" python3 -m pytest tests -q
 run "no unexpected network code" no_network_code
 run "no hidden Unicode in text files" no_hidden_unicode
 run "v1 untouched" v1_untouched
-optional "bandit" bandit bandit -q -r shared/src v2/src
-optional "semgrep" semgrep semgrep scan --config p/python --metrics=off --error shared/src v2/src
+optional "bandit" bandit bandit -q -r shared/src v2/src v2/data_engine
+optional "semgrep" semgrep semgrep scan --config p/python --metrics=off --error shared/src v2/src v2/data_engine
 optional "zizmor" zizmor zizmor --offline .github/workflows/ .github/dependabot.yml
 
 echo

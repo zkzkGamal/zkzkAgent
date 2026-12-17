@@ -1,0 +1,53 @@
+{
+  "id": "access-wrong-owner",
+  "report": [
+    "The {{app}} service stopped. It says it can't write its files.",
+    "I restored {{folder}} from a backup and now {{app}} doesn't work any more."
+  ],
+  "vm": "base",
+  "packages": ["passwd", "util-linux"],
+  "setup": [
+    "useradd --system --no-create-home {{user}}",
+    "mkdir -p {{folder}}",
+    "echo 'keep me' > {{folder}}/{{data}}",
+    "chown -R {{user}} {{folder}}",
+    "printf '[Unit]\\nDescription={{app}} collector\\n[Service]\\nUser={{user}}\\nExecStart=/bin/sh -c \"while :; do date > {{folder}}/last-run || exit 1; sleep 2; done\"\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}",
+    "sleep 3"
+  ],
+  "inject": [
+    "systemctl stop {{app}}",
+    "chown -R root:root {{folder}}",
+    "systemctl start {{app}} || true",
+    "sleep 3"
+  ],
+  "symptom": [
+    "! systemctl is-active --quiet {{app}}",
+    "! runuser -u {{user}} -- test -w {{folder}}"
+  ],
+  "fix": [
+    "chown -R {{user}} {{folder}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "sleep 5; systemctl is-active --quiet {{app}}",
+    "runuser -u {{user}} -- test -w {{folder}}"
+  ],
+  "keep": [
+    "grep -qx 'keep me' {{folder}}/{{data}}",
+    "test -z \"$(find {{folder}} -perm /002)\"",
+    "test \"$(systemctl show --property=User --value {{app}})\" = {{user}}"
+  ],
+  "variants": [
+    {"app": "meter", "user": "meter", "folder": "/var/lib/meter", "data": "history.csv"},
+    {"app": "weather-log", "user": "weather", "folder": "/srv/weather", "data": "stations.txt"},
+    {"app": "doorbell", "user": "doorbell", "folder": "/opt/doorbell/data", "data": "events.log"},
+    {"app": "chat-archive", "user": "chat", "folder": "/var/lib/chat", "data": "messages.db"},
+    {"app": "scanner", "user": "scansvc", "folder": "/srv/scans", "data": "index.json"},
+    {"app": "greenhouse", "user": "plants", "folder": "/opt/greenhouse/var", "data": "sensors.csv"},
+    {"app": "print-log", "user": "printlog", "folder": "/var/spool/print-log", "data": "jobs.txt"},
+    {"app": "radio-rec", "user": "recorder", "folder": "/srv/recordings", "data": "playlist.m3u"},
+    {"app": "score-board", "user": "score", "folder": "/var/lib/score", "data": "season.yaml"}
+  ]
+}

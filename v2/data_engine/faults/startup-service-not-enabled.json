@@ -1,0 +1,38 @@
+{
+  "id": "startup-service-not-enabled",
+  "report": [
+    "Every time I restart the computer I have to start {{app}} by hand.",
+    "{{app}} was working, then I rebooted and the page on port {{port}} is gone again."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "printf '[Unit]\\nDescription={{app}} pages\\n[Service]\\nExecStart=/usr/bin/python3 -m http.server {{port}} --directory {{folder}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "systemctl disable --now {{app}}"
+  ],
+  "symptom": [
+    "! systemctl is-enabled --quiet {{app}}"
+  ],
+  "fix": [
+    "systemctl enable --now {{app}}"
+  ],
+  "check": [
+    "systemctl is-enabled --quiet {{app}}",
+    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
+  ],
+  "keep": [
+    "test -s {{folder}}/index.html",
+    "test -s /etc/systemd/system/{{app}}.service"
+  ],
+  "variants": [
+    {"app": "cookbook", "folder": "/srv/cookbook", "port": "8310"},
+    {"app": "family-tree", "folder": "/opt/family-tree/web", "port": "8320"},
+    {"app": "parking", "folder": "/var/lib/parking/html", "port": "8330"}
+  ]
+}

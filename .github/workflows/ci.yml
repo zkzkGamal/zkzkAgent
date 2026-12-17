@@ -69,24 +69,24 @@ jobs:
       - name: No unexpected network code
         run: |
           status=0
-          hits=$(grep -rnE "https?://|socket\.|requests\.|urllib" shared/src v2/src --include=*.py) || status=$?
+          hits=$(grep -rnE "https?://|socket\.|requests\.|urllib" shared/src v2/src v2/data_engine --include=*.py) || status=$?
           if [ "$status" -gt 1 ]; then echo "::error::grep failed"; exit 1; fi
           hits=$(printf '%s\n' "$hits" | grep -v "127.0.0.1" || true)
           if [ -n "$hits" ]; then
             echo "$hits"
-            echo "::error::Unexpected network code in shared/src or v2/src (CLAUDE.md §10)"
+            echo "::error::Unexpected network code in shared/src, v2/src or v2/data_engine (CLAUDE.md §10)"
             exit 1
           fi
       - name: bandit
-        run: bandit -r shared/src v2/src
+        run: bandit -r shared/src v2/src v2/data_engine
       - name: semgrep
-        run: semgrep scan --config p/python --metrics=off --error shared/src v2/src
+        run: semgrep scan --config p/python --metrics=off --error shared/src v2/src v2/data_engine
       - name: zizmor
         run: zizmor --offline .github/workflows/ .github/dependabot.yml
       - name: No hidden Unicode in text files
         run: |
           status=0
-          grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
+          grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" --include="*.json" . || status=$?
           if [ "$status" -eq 0 ]; then echo "::error::Hidden Unicode characters (CLAUDE.md §10)"; exit 1; fi
           if [ "$status" -gt 1 ]; then echo "::error::grep failed"; exit 1; fi
 

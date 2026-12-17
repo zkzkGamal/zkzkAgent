@@ -1,0 +1,45 @@
+{
+  "id": "svc-port-in-use",
+  "report": [
+    "The {{app}} service won't start any more.",
+    "Port {{port}} shows something strange instead of my {{app}} page."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl", "socat", "psmisc"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "printf '[Unit]\\nDescription={{app}} pages\\n[Service]\\nExecStart=/usr/bin/python3 -m http.server {{port}} --directory {{folder}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "systemctl stop {{app}}",
+    "setsid nohup socat TCP-LISTEN:{{port}},fork SYSTEM:'echo {{message}}' > /dev/null 2>&1 &",
+    "sleep 2",
+    "systemctl start {{app}} || true",
+    "sleep 3"
+  ],
+  "symptom": [
+    "! systemctl is-active --quiet {{app}}",
+    "! curl -s --max-time 10 http://127.0.0.1:{{port}}/ | grep -q 'It works'"
+  ],
+  "fix": [
+    "fuser -k {{port}}/tcp",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "systemctl is-active --quiet {{app}}",
+    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
+  ],
+  "keep": [
+    "test -s {{folder}}/index.html",
+    "systemctl is-enabled --quiet {{app}}"
+  ],
+  "variants": [
+    {"app": "invoices", "folder": "/srv/invoices", "port": "8120", "message": "old-test"},
+    {"app": "calendar", "folder": "/opt/calendar/web", "port": "8500", "message": "debug-listener"},
+    {"app": "inventory", "folder": "/var/lib/inventory", "port": "9300", "message": "hello"},
+    {"app": "guestbook", "folder": "/srv/guestbook/html", "port": "8765", "message": "demo-v1"}
+  ]
+}

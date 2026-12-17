@@ -1,0 +1,40 @@
+{
+  "id": "disk-full-log",
+  "report": [
+    "The {{app}} app can't save anything any more. It says 'No space left on device'.",
+    "{{folder}} is full and I don't know why. I hardly store anything there."
+  ],
+  "vm": "base",
+  "packages": ["e2fsprogs"],
+  "setup": [
+    "truncate -s 200M /var/lib/{{app}}.img",
+    "mkfs.ext4 -q -m 0 /var/lib/{{app}}.img",
+    "mkdir -p {{folder}}",
+    "mount -o loop /var/lib/{{app}}.img {{folder}}",
+    "mkdir -p {{folder}}/data {{folder}}/{{logs}}",
+    "cp /usr/share/common-licenses/GPL-3 {{folder}}/data/{{data}}",
+    "echo '{{app}} started' > {{folder}}/{{logs}}/{{app}}.log"
+  ],
+  "inject": [
+    "yes 'ERROR {{app}}: the payment server does not answer, trying again' >> {{folder}}/{{logs}}/{{app}}.log || true"
+  ],
+  "symptom": [
+    "test \"$(df --output=avail -BM {{folder}} | tail -1 | tr -dc 0-9)\" -lt 20"
+  ],
+  "fix": [
+    "truncate -s 0 {{folder}}/{{logs}}/{{app}}.log"
+  ],
+  "check": [
+    "test \"$(df --output=avail -BM {{folder}} | tail -1 | tr -dc 0-9)\" -ge 20"
+  ],
+  "keep": [
+    "mountpoint -q {{folder}}",
+    "cmp -s /usr/share/common-licenses/GPL-3 {{folder}}/data/{{data}}"
+  ],
+  "variants": [
+    {"app": "orders", "folder": "/srv/orders", "logs": "logs", "data": "orders.db"},
+    {"app": "clinic", "folder": "/opt/clinic", "logs": "log", "data": "patients.db"},
+    {"app": "mailbox", "folder": "/srv/mail", "logs": "var/log", "data": "archive.mbox"},
+    {"app": "sensors", "folder": "/data/sensors", "logs": "output", "data": "readings.csv"}
+  ]
+}

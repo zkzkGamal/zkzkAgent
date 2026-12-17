@@ -2,11 +2,12 @@
 
 A small, local AI that lives inside Linux and finds and fixes problems on your machine by itself, explaining every step so you learn Linux while it works. Fully offline, no telemetry, runs on 8 GB RAM with no GPU. Open source under Apache-2.0.
 
-**Status:** Phase 1 is done: the model's reply format, its JSON schema and the checks on every reply. The `ai` command still only shows its version and help; the agent loop comes in Phase 7.
+**Status:** Phases 1 and 2 are done: the model's reply format with its checks, and the catalog of 100 faults that the training data and the benchmark will come from. The `ai` command still only shows its version and help; the agent loop comes in Phase 7.
 
 - Design: [plan/2026-12-07-linux-ai-v2-design.md](../plan/2026-12-07-linux-ai-v2-design.md)
 - Checklist: [plan/CHECKLIST.md](../plan/CHECKLIST.md)
 - Reply format: [docs/tool-schema.md](docs/tool-schema.md)
+- Fault catalog: [docs/fault-catalog.md](docs/fault-catalog.md)
 
 ## Layout
 
@@ -17,6 +18,7 @@ src/linux_ai/        the runtime: standard library + zkzk_shared only
 ├── application/     the agent loop, working through ports (model, shell, snapshot)
 ├── infrastructure/  adapters that touch the real system
 └── interfaces/cli/  the `ai` command
+data_engine/         the fault catalog (dev only, never installed; its commands break machines)
 docs/                guides for people
 tests/
 ```

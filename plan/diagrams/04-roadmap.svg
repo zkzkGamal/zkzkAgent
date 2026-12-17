@@ -74,12 +74,12 @@
   <text class="dx" x="378" y="386">strict or lenient parsing</text>
 
   <!-- Phase 2 -->
-  <rect class="data" x="664" y="190" width="272" height="205" rx="10" stroke="#ffffff" stroke-width="3"/>
-  <rect x="872" y="200" width="52" height="22" rx="11" fill="#ffffff"/>
-  <text class="now" x="898" y="216" text-anchor="middle">NOW</text>
+  <rect class="data" x="664" y="190" width="272" height="205" rx="10"/>
+  <rect x="860" y="200" width="64" height="22" rx="11" fill="#ffffff" fill-opacity="0.55"/>
+  <text class="now" x="892" y="216" text-anchor="middle">DONE</text>
   <text class="pn" x="680" y="216">PHASE 2</text>
   <text class="ti" x="680" y="240">Fault catalog</text>
-  <text class="tx" x="680" y="266">~100 faults, one JSON each</text>
+  <text class="tx" x="680" y="266">100 fault types, 22 written</text>
   <text class="tx" x="680" y="288">inject · symptom · fix · check</text>
   <text class="tx" x="680" y="310">train / benchmark split</text>
   <line class="div" x1="680" y1="326" x2="920" y2="326"/>
@@ -88,7 +88,9 @@
   <text class="dx" x="680" y="386">how variants are made</text>
 
   <!-- Phase 3 -->
-  <rect class="run" x="966" y="190" width="272" height="205" rx="10"/>
+  <rect class="run" x="966" y="190" width="272" height="205" rx="10" stroke="#ffffff" stroke-width="3"/>
+  <rect x="1174" y="200" width="52" height="22" rx="11" fill="#ffffff"/>
+  <text class="now" x="1200" y="216" text-anchor="middle">NOW</text>
   <text class="pn" x="982" y="216">PHASE 3</text>
   <text class="ti" x="982" y="240">Observe tools</text>
   <text class="tx" x="982" y="266">read-only collectors</text>

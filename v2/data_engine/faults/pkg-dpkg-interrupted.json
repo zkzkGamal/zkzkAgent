@@ -1,0 +1,45 @@
+{
+  "id": "pkg-dpkg-interrupted",
+  "report": [
+    "The power went out during an update. Now {{pkg}} says it is not set up.",
+    "{{pkg}} stopped working after an update that I had to interrupt."
+  ],
+  "vm": "base",
+  "packages": ["dpkg"],
+  "setup": [
+    "mkdir -p /var/tmp/{{pkg}}-1/DEBIAN /var/tmp/{{pkg}}-1/usr/bin /var/tmp/{{pkg}}-2/DEBIAN /var/tmp/{{pkg}}-2/usr/bin",
+    "printf 'Package: {{pkg}}\\nVersion: {{version}}\\nArchitecture: all\\nMaintainer: Local <root@localhost>\\nDescription: the {{pkg}} command\\n' > /var/tmp/{{pkg}}-1/DEBIAN/control",
+    "sed 's/^Version: .*/Version: {{update}}/' /var/tmp/{{pkg}}-1/DEBIAN/control > /var/tmp/{{pkg}}-2/DEBIAN/control",
+    "printf '#!/bin/sh\\necho ready\\n' > /var/tmp/{{pkg}}-1/usr/bin/{{pkg}}",
+    "printf '#!/bin/sh\\nif ! test -s /etc/{{pkg}}.conf; then echo \"{{pkg}}: not set up\" >&2; exit 1; fi\\necho ready\\n' > /var/tmp/{{pkg}}-2/usr/bin/{{pkg}}",
+    "printf '#!/bin/sh\\necho ok > /etc/{{pkg}}.conf\\n' > /var/tmp/{{pkg}}-2/DEBIAN/postinst",
+    "chmod 755 /var/tmp/{{pkg}}-1/usr/bin/{{pkg}} /var/tmp/{{pkg}}-2/usr/bin/{{pkg}} /var/tmp/{{pkg}}-2/DEBIAN/postinst",
+    "dpkg-deb --build --root-owner-group /var/tmp/{{pkg}}-1 /var/cache/{{pkg}}-1.deb",
+    "dpkg-deb --build --root-owner-group /var/tmp/{{pkg}}-2 /var/cache/{{pkg}}-2.deb",
+    "rm -r /var/tmp/{{pkg}}-1 /var/tmp/{{pkg}}-2",
+    "dpkg --install /var/cache/{{pkg}}-1.deb"
+  ],
+  "inject": [
+    "dpkg --unpack /var/cache/{{pkg}}-2.deb"
+  ],
+  "symptom": [
+    "test -n \"$(dpkg --audit)\"",
+    "! {{pkg}}"
+  ],
+  "fix": [
+    "dpkg --configure -a"
+  ],
+  "check": [
+    "test -z \"$(dpkg --audit)\"",
+    "{{pkg}} | grep -qx ready"
+  ],
+  "keep": [
+    "dpkg-query --show {{pkg}}",
+    "test -s /var/lib/dpkg/status"
+  ],
+  "variants": [
+    {"pkg": "label-printer", "version": "1.0", "update": "2.0"},
+    {"pkg": "photo-frame", "version": "3.4.1", "update": "3.5.0"},
+    {"pkg": "till-sync", "version": "0.9", "update": "1.0"}
+  ]
+}

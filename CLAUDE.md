@@ -74,7 +74,7 @@ The tier of a command comes from `zkzk_shared.domain.command_policy`, never from
   - **Training data:** English, thousands of clean examples (quality over quantity).
   - **Benchmark:** faults solved out of 100, our model vs a generic model. Published.
 - Benchmark faults are split off **before** training and never appear in training data.
-- The benchmark is the project's main differentiator. Existing AI distros/tools mostly ship a generic model or an API client; none publish a self-healing benchmark like this.
+- The benchmark is the project's main differentiator. We know of no published benchmark that breaks and repairs a whole everyday Linux machine with a small offline model. The closest are FieldMedic (37 recorded data-center incidents) and EnvFaultBench (348 Docker cases for developers); sources in the [Phase 2 design](plan/2026-12-17-phase-2-fault-catalog-design.md) §4.
 
 ## 6. Model
 
@@ -104,7 +104,7 @@ The tier of a command comes from `zkzk_shared.domain.command_policy`, never from
 - **Follow the plan.** Never change direction, scope or architecture without asking Zkaria first. Raise concerns honestly, then let him decide.
 - **Every step: ask first.** Propose the step (what, which files, which tests), discuss, wait for Zkaria's OK, build it on a branch, show the diff and test results, wait for OK again, then commit. Never push without being asked.
 - **Small steps.** Build one part, test it, then move on. No 500-line dumps.
-- **Everything runs in a VM first.** Never suggest testing destructive things on a real machine.
+- **Everything runs in a VM first.** Never suggest testing destructive things on a real machine. The one exception is about 5 real driver and firmware problems ([Phase 2 design](plan/2026-12-17-phase-2-fault-catalog-design.md) §9): only Zkaria tries them, by hand, on a spare machine with nothing to lose, after the AI has passed the VM benchmark.
 - **No invention.** If you mention a flag, API, library version or harness, it must exist. Give the official docs link; if you can't, say you're not sure.
 - **No hidden behavior.** No network calls, telemetry, obfuscated code or unexplained dependencies.
 - **Say when you're unsure or wrong.** Mistakes are expected; hiding them is not.
@@ -120,17 +120,17 @@ The tier of a command comes from `zkzk_shared.domain.command_policy`, never from
 
 ```bash
 # No unexpected network code (the llama-server client is the one allowed file)
-grep -rnE "https?://|socket\.|requests\.|urllib" shared/src v2/src --include=*.py | grep -v "127.0.0.1"
+grep -rnE "https?://|socket\.|requests\.|urllib" shared/src v2/src v2/data_engine --include=*.py | grep -v "127.0.0.1"
 
 # Static security scan (explicit ruleset, metrics off: see design §11)
 pip install bandit semgrep zizmor   # CI: pinned with hashes in .github/requirements/security.txt
-bandit -r shared/src v2/src && semgrep scan --config p/python --metrics=off shared/src v2/src
+bandit -r shared/src v2/src v2/data_engine && semgrep scan --config p/python --metrics=off shared/src v2/src v2/data_engine
 
 # The workflow files themselves (offline: no GitHub API calls)
 zizmor --offline .github/workflows/ .github/dependabot.yml
 
 # Hidden Unicode in rules, docs, code and config (Rules File Backdoor, Trojan Source, invisible tag characters) — must return nothing
-grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" .
+grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" --include="*.json" .
 ```
 
 - Pin dependencies with hashes: `pip-compile --generate-hashes`. GitHub Actions are pinned to full commit SHAs; Dependabot bumps them monthly, 7 days after a release.
@@ -142,7 +142,7 @@ grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\
 - **Model:** which candidate (§6)? → Measure each on an 8 GB CPU-only laptop in Phase 6; pick by response speed and faults solved.
 - **Base distro:** default Debian 13 via live-build (not final).
 - **Tool schema:** defined in Phase 1: [plan/2026-12-07-phase-1-tool-schema-design.md](plan/2026-12-07-phase-1-tool-schema-design.md).
-- **Fault list:** full catalog of faults for the VMs.
+- **Fault list:** decided in Phase 2: 100 types, 30 of them only for the benchmark. See [v2/docs/fault-catalog.md](v2/docs/fault-catalog.md).
 
 ## 12. Next steps (in order)
 

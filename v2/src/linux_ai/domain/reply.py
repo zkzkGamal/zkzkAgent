@@ -115,6 +115,11 @@ _HIDDEN_UNASSIGNED = frozenset(map(chr, (0x2065, 0xE0000, *range(0xE0002, 0xE002
 _STEP_NAMES = frozenset(step.value for step in Step)
 
 
+def has_hidden(text: str) -> bool:
+    """True if `text` has a hidden or control character, line breaks and tabs included."""
+    return any(unicodedata.category(char) in _HIDDEN or char in _HIDDEN_UNASSIGNED for char in text)
+
+
 def parse_reply(text: str) -> Decision:
     """Turn the model's reply into a Decision, or raise ReplyError."""
     reply = _load(text)
@@ -174,7 +179,7 @@ def _text(name: str, value: Any, limit: Union[int, None]) -> str:
         raise ReplyError(f"{name} must not be empty")
     if limit is not None and len(value) > limit:
         raise ReplyError(f"{name} is longer than {limit} characters")
-    if any(unicodedata.category(char) in _HIDDEN or char in _HIDDEN_UNASSIGNED for char in value):
+    if has_hidden(value):
         raise ReplyError(f"{name} contains a hidden or control character")
     return value
 
