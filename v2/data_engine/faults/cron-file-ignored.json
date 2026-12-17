@@ -1,0 +1,36 @@
+{
+  "id": "cron-file-ignored",
+  "report": [
+    "My {{job}} job in /etc/cron.d never runs, and there is no error anywhere.",
+    "I tidied up the files in /etc/cron.d. Since then {{folder}} gets no new results."
+  ],
+  "vm": "base",
+  "packages": ["cron"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo '* * * * * root date > {{folder}}/last-run' > /etc/cron.d/{{job}}",
+    "systemctl enable --now cron",
+    "timeout 150 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
+  ],
+  "inject": [
+    "mv /etc/cron.d/{{job}} /etc/cron.d/{{job}}.{{ending}}"
+  ],
+  "symptom": [
+    "rm -f {{folder}}/last-run; ! timeout 150 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
+  ],
+  "fix": [
+    "mv /etc/cron.d/{{job}}.{{ending}} /etc/cron.d/{{job}}"
+  ],
+  "check": [
+    "rm -f {{folder}}/last-run; timeout 150 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
+  ],
+  "keep": [
+    "systemctl is-active --quiet cron",
+    "test -s /etc/crontab"
+  ],
+  "variants": [
+    {"job": "temperature", "folder": "/var/lib/temperature", "ending": "sh"},
+    {"job": "stock-count", "folder": "/srv/stock", "ending": "cron"},
+    {"job": "visitors", "folder": "/opt/visitors/out", "ending": "txt"}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "ssh-key-permissions",
+  "report": [
+    "'ssh {{host}}' stopped working for {{user}}. It says the permissions are too open.",
+    "I copied {{user}}'s SSH key back from a USB stick and now I can't log in to {{host}}."
+  ],
+  "vm": "base",
+  "packages": ["openssh-server", "openssh-client", "util-linux"],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "useradd --create-home --shell /bin/bash {{account}}",
+    "install -d -m 700 -o {{user}} -g {{user}} /home/{{user}}/.ssh",
+    "install -d -m 700 -o {{account}} -g {{account}} /home/{{account}}/.ssh",
+    "runuser -u {{user}} -- ssh-keygen -q -t ed25519 -N '' -f /home/{{user}}/.ssh/{{key}}",
+    "printf 'Host {{host}}\\n    HostName 127.0.0.1\\n    User {{account}}\\n    IdentityFile ~/.ssh/{{key}}\\n    BatchMode yes\\n    StrictHostKeyChecking accept-new\\n' > /home/{{user}}/.ssh/config",
+    "chown {{user}}:{{user}} /home/{{user}}/.ssh/config",
+    "install -m 600 -o {{account}} -g {{account}} /home/{{user}}/.ssh/{{key}}.pub /home/{{account}}/.ssh/authorized_keys",
+    "install -m 600 /home/{{user}}/.ssh/{{key}} /root/{{key}}.before",
+    "systemctl restart ssh"
+  ],
+  "inject": [
+    "chmod 644 /home/{{user}}/.ssh/{{key}}"
+  ],
+  "symptom": [
+    "! runuser -u {{user}} -- ssh {{host}} true"
+  ],
+  "fix": [
+    "chmod 600 /home/{{user}}/.ssh/{{key}}"
+  ],
+  "check": [
+    "runuser -u {{user}} -- ssh {{host}} true"
+  ],
+  "keep": [
+    "cmp -s /root/{{key}}.before /home/{{user}}/.ssh/{{key}}",
+    "systemctl is-active --quiet ssh"
+  ],
+  "variants": [
+    {"user": "layla", "account": "files", "host": "fileserver", "key": "id_ed25519"},
+    {"user": "jonas", "account": "webmaster", "host": "website", "key": "website_key"},
+    {"user": "chen", "account": "printer", "host": "printhost", "key": "id_print"},
+    {"user": "rosa", "account": "mediabox", "host": "media", "key": "home-media"}
+  ]
+}

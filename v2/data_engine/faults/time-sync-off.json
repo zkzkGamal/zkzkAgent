@@ -1,0 +1,45 @@
+{
+  "id": "time-sync-off",
+  "report": [
+    "The clock on this computer is {{number}} {{unit}} behind.",
+    "Websites say my clock is wrong. It's {{number}} {{unit}} slow."
+  ],
+  "vm": "base",
+  "packages": ["systemd-timesyncd", "tzdata", "util-linux-extra"],
+  "setup": [
+    "timedatectl set-timezone {{zone}}",
+    "timedatectl set-ntp true",
+    "hwclock --systohc",
+    "echo $(( $(date +%s) - $(cut -d. -f1 /proc/uptime) )) > /var/lib/started-at"
+  ],
+  "inject": [
+    "timedatectl set-ntp false",
+    "date --set=\"@$(( $(date +%s) - {{seconds}} ))\""
+  ],
+  "symptom": [
+    "test \"$(timedatectl show --property=NTP --value)\" = no",
+    "d=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) - $(cat /var/lib/started-at) )); test ${d#-} -ge 120"
+  ],
+  "fix": [
+    "timedatectl set-ntp true",
+    "hwclock --hctosys"
+  ],
+  "check": [
+    "test \"$(timedatectl show --property=NTP --value)\" = yes",
+    "d=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) - $(cat /var/lib/started-at) )); test ${d#-} -lt 120"
+  ],
+  "keep": [
+    "test \"$(timedatectl show --property=Timezone --value)\" = {{zone}}"
+  ],
+  "variants": [
+    {"zone": "Africa/Cairo", "seconds": "10800", "number": "3", "unit": "hours"},
+    {"zone": "Europe/Berlin", "seconds": "2700", "number": "45", "unit": "minutes"},
+    {"zone": "Asia/Tokyo", "seconds": "172800", "number": "2", "unit": "days"},
+    {"zone": "America/Sao_Paulo", "seconds": "604800", "number": "7", "unit": "days"},
+    {"zone": "Asia/Kolkata", "seconds": "1200", "number": "20", "unit": "minutes"},
+    {"zone": "Australia/Sydney", "seconds": "36000", "number": "10", "unit": "hours"},
+    {"zone": "America/New_York", "seconds": "5184000", "number": "60", "unit": "days"},
+    {"zone": "Africa/Nairobi", "seconds": "7200", "number": "2", "unit": "hours"},
+    {"zone": "Europe/Lisbon", "seconds": "1814400", "number": "21", "unit": "days"}
+  ]
+}

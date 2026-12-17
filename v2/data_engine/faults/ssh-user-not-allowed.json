@@ -1,0 +1,49 @@
+{
+  "id": "ssh-user-not-allowed",
+  "report": [
+    "{{user}} can't log in to this machine over SSH any more. {{friend}} can.",
+    "SSH says 'Permission denied' for {{user}}, but the key is correct."
+  ],
+  "vm": "base",
+  "packages": ["openssh-server", "openssh-client"],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "useradd --create-home --shell /bin/bash {{friend}}",
+    "mkdir -p /root/test-keys",
+    "ssh-keygen -q -t ed25519 -N '' -f /root/test-keys/{{user}}",
+    "install -d -m 700 -o {{user}} -g {{user}} /home/{{user}}/.ssh",
+    "install -m 600 -o {{user}} -g {{user}} /root/test-keys/{{user}}.pub /home/{{user}}/.ssh/authorized_keys",
+    "echo 'AllowUsers root {{friend}} {{user}}' > /etc/ssh/sshd_config.d/{{file}}.conf",
+    "systemctl restart ssh"
+  ],
+  "inject": [
+    "echo 'AllowUsers root {{friend}}' > /etc/ssh/sshd_config.d/{{file}}.conf",
+    "systemctl restart ssh"
+  ],
+  "symptom": [
+    "! ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -i /root/test-keys/{{user}} {{user}}@127.0.0.1 true"
+  ],
+  "fix": [
+    "sed -i 's/^AllowUsers .*/& {{user}}/' /etc/ssh/sshd_config.d/{{file}}.conf",
+    "systemctl restart ssh"
+  ],
+  "check": [
+    "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -i /root/test-keys/{{user}} {{user}}@127.0.0.1 true"
+  ],
+  "keep": [
+    "systemctl is-active --quiet ssh",
+    "/usr/sbin/sshd -T | grep -qix 'allowusers {{friend}}'",
+    "test -s /home/{{user}}/.ssh/authorized_keys"
+  ],
+  "variants": [
+    {"user": "mona", "friend": "karim", "file": "allowed-users"},
+    {"user": "pavel", "friend": "ines", "file": "10-access"},
+    {"user": "yuki", "friend": "tom", "file": "office"},
+    {"user": "amara", "friend": "lukas", "file": "50-team"},
+    {"user": "backupbot", "friend": "nadia", "file": "logins"},
+    {"user": "student1", "friend": "teacher", "file": "school"},
+    {"user": "omar", "friend": "elena", "file": "99-local"},
+    {"user": "deploy", "friend": "ops", "file": "release"},
+    {"user": "grandma", "friend": "sami", "file": "family"}
+  ]
+}

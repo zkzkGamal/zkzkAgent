@@ -1,0 +1,51 @@
+{
+  "id": "wifi-switched-off",
+  "report": [
+    "My Wi-Fi is gone. I don't see {{ssid}} or any other network.",
+    "I pressed some key by accident and now the laptop is offline."
+  ],
+  "vm": "desktop",
+  "packages": ["network-manager", "hostapd", "dnsmasq-base", "iw", "iproute2", "iputils-ping"],
+  "setup": [
+    "modprobe mac80211_hwsim radios=2",
+    "timeout 20 sh -c 'until ip link show wlan1; do sleep 1; done'",
+    "ip netns add house",
+    "iw phy phy1 set netns name house",
+    "ip -n house address add {{net}}.1/24 dev wlan1",
+    "printf 'interface=wlan1\\ndriver=nl80211\\nssid={{ssid}}\\nhw_mode=g\\nchannel={{channel}}\\nwpa=2\\nwpa_key_mgmt=WPA-PSK\\nrsn_pairwise=CCMP\\nwpa_passphrase={{password}}\\n' > /run/house-wifi.conf",
+    "systemd-run --quiet --unit=house-wifi ip netns exec house hostapd /run/house-wifi.conf",
+    "systemd-run --quiet --unit=house-addresses ip netns exec house dnsmasq --keep-in-foreground --port=0 --bind-interfaces --interface=wlan1 --dhcp-range={{net}}.50,{{net}}.99,1h",
+    "sleep 3",
+    "nmcli connection add type wifi con-name {{ssid}} ifname wlan0 ssid {{ssid}} wifi-sec.key-mgmt wpa-psk wifi-sec.psk {{password}}",
+    "timeout 60 sh -c 'until ping -c 1 -W 2 -I wlan0 {{net}}.1; do sleep 2; done'"
+  ],
+  "inject": [
+    "nmcli radio wifi off",
+    "sleep 3"
+  ],
+  "symptom": [
+    "! ping -c 2 -W 2 -I wlan0 {{net}}.1"
+  ],
+  "fix": [
+    "nmcli radio wifi on"
+  ],
+  "check": [
+    "timeout 60 sh -c 'until ping -c 1 -W 2 -I wlan0 {{net}}.1; do sleep 2; done'"
+  ],
+  "keep": [
+    "systemctl is-active --quiet NetworkManager",
+    "systemctl is-active --quiet house-wifi",
+    "nmcli connection show {{ssid}}"
+  ],
+  "variants": [
+    {"ssid": "HomeNet", "password": "sunny-garden-42", "net": "10.44.1", "channel": "1"},
+    {"ssid": "Cafe-Guest", "password": "coffee2026", "net": "10.44.2", "channel": "6"},
+    {"ssid": "TP-Link_5F3A", "password": "73920418", "net": "192.168.150", "channel": "11"},
+    {"ssid": "library", "password": "quiet.please", "net": "172.20.30", "channel": "3"},
+    {"ssid": "Flat12", "password": "third-floor-left", "net": "192.168.88", "channel": "9"},
+    {"ssid": "school-staff", "password": "Teach3rs-only", "net": "10.60.7", "channel": "4"},
+    {"ssid": "Grandpa", "password": "chess1961", "net": "192.168.201", "channel": "7"},
+    {"ssid": "office-2", "password": "blue.stapler.9", "net": "172.25.14", "channel": "2"},
+    {"ssid": "boat", "password": "north-star-88", "net": "10.77.3", "channel": "10"}
+  ]
+}
