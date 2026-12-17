@@ -10,7 +10,7 @@ Work top to bottom. Every box is one step: Claude proposes it, Zkaria says OK, C
 
 ---
 
-## Phase 0, Foundations: done on the branch, merge pending
+## Phase 0, Foundations: done (merged 2026-12-07, pull request #2)
 
 Plan: [2026-12-07-phase-0-foundations.md](2026-12-07-phase-0-foundations.md) · Branch: `v2-phase-0-foundations`
 
@@ -23,14 +23,16 @@ Plan: [2026-12-07-phase-0-foundations.md](2026-12-07-phase-0-foundations.md) · 
 - [x] 7. Wrap-up: every suite green, no v1 file changed; import rules fail loudly on a wrong path
 
 **After Phase 0** (pull request flow, decided 2026-12-07):
-- [ ] Claude: final self-review of the branch, fixes with Zkaria's OK
-- [ ] Claude: push `v2-phase-0-foundations` and tag `v1`, open the pull request, watch CI (a failing job is a new step, with Zkaria's OK)
-- [ ] Zkaria: review and merge the pull request (Claude never merges)
-- [ ] Zkaria: protect `main` in Settings → Branches, requiring the CI checks, after the first green run
+- [x] Claude: final self-review of the branch, fixes with Zkaria's OK
+- [x] Claude: push `v2-phase-0-foundations` and tag `v1`, open the pull request, watch CI (a failing job is a new step, with Zkaria's OK)
+- [x] Zkaria: review and merge the pull request (Claude never merges)
+- [ ] Zkaria: protect `main` in Settings → Branches, requiring the CI checks, after the first green run (checked 2026-12-17: `main` is protected, but no CI check is required yet)
 
 ---
 
-## NEXT: Phase 1, Tool set and JSON reply format
+## Phase 1, Tool set and JSON reply format: done on the branch, merge pending
+
+Guide: [v2/docs/tool-schema.md](../v2/docs/tool-schema.md) · Branch: `v2-phase-1-tool-schema`
 
 Decide first:
 - [x] Which tools, one or more for each loop step (observe, hypothesize, probe, snapshot, fix, verify) → [Phase 1 design](2026-12-07-phase-1-tool-schema-design.md) D3, D5, §6
@@ -39,12 +41,15 @@ Decide first:
 
 Build:
 - [x] Write the Phase 1 implementation plan → [2026-12-07-phase-1-tool-schema.md](2026-12-07-phase-1-tool-schema.md)
-- [ ] `v2/docs/tool-schema.md`
-- [ ] Domain types and the reply parser, with tests
+- [x] `v2/docs/tool-schema.md`, with every example tested
+- [x] Domain types, the reply parser, the schema for llama-server and the safety-tier check, with tests
+- [ ] Zkaria: review and merge the pull request
 
 Done when: every board step maps to a tool, and the parser rejects bad replies.
 
-## Phase 2, Fault catalog
+---
+
+## NEXT: Phase 2, Fault catalog
 
 Decide first:
 - [ ] Categories and how many faults in each (~100 in total)

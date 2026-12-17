@@ -130,7 +130,7 @@ shared/
 |---|---|---|---|---|
 | Command safety policy: allow-list, safety tier, the exact argv to run without a shell | `tools_module/runCommand.py` (`SAFE_COMMANDS`, `SHELL_OPERATORS`, `EXPANSIONS`, `FIND_READ_ONLY`, `command_argv`, `needs_confirmation`) | `domain/command_policy.py` (the rules, no I/O) and `infrastructure/command_gate.py` (`~` and globs on the real disk; v1's `command_argv` and `needs_confirmation`) | Yes, from Phase 0: the "read-only runs automatically" tier | Yes, from Phase 9, guarded by v1's `test_gate.py` |
 | `strip_think_tags` | `preprocessing/strip_think_tags.py` | `domain/text.py` | Yes: the `ai` CLI strips `<think>` blocks | Yes, from Phase 9 |
-| Lenient JSON from model output (`safe_json_parse`) | `agent_nodes/classify_node.py` | decided in Phase 1 | maybe | maybe |
+| Lenient JSON from model output (`safe_json_parse`) | `agent_nodes/classify_node.py` | stays in v1 (decided in Phase 1, D10) | no: v2 parses strictly | yes, its own copy |
 
 **Not shared (v1 only):** Nosana and Ollama config and the model selector, the handover summary, voice, `chat_cli`, the LangGraph nodes, the other tools in `tools_module`, the v1 benchmark harness. v2 runs one local model with no cloud fallback, so the selector and handover don't apply.
 
