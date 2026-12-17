@@ -30,7 +30,7 @@ Plan: [2026-12-07-phase-0-foundations.md](2026-12-07-phase-0-foundations.md) · 
 
 ---
 
-## Phase 1, Tool set and JSON reply format: done on the branch, merge pending
+## Phase 1, Tool set and JSON reply format: done (merged 2026-12-17, pull request #3)
 
 Guide: [v2/docs/tool-schema.md](../v2/docs/tool-schema.md) · Branch: `v2-phase-1-tool-schema`
 
@@ -43,13 +43,15 @@ Build:
 - [x] Write the Phase 1 implementation plan → [2026-12-07-phase-1-tool-schema.md](2026-12-07-phase-1-tool-schema.md)
 - [x] `v2/docs/tool-schema.md`, with every example tested
 - [x] Domain types, the reply parser, the schema for llama-server and the safety-tier check, with tests
-- [ ] Zkaria: review and merge the pull request
+- [x] Zkaria: review and merge the pull request
 
 Done when: every board step maps to a tool, and the parser rejects bad replies.
 
 ---
 
-## NEXT: Phase 2, Fault catalog
+## Phase 2, Fault catalog: done on the branch, merge pending
+
+Guide: [v2/docs/fault-catalog.md](../v2/docs/fault-catalog.md) · Branch: `v2-phase-2-fault-catalog`
 
 Decide first:
 - [x] Categories and how many faults in each (~100 in total) → [Phase 2 design](2026-12-17-phase-2-fault-catalog-design.md) F1, F2, §5: 11 categories, 100 types
@@ -58,13 +60,16 @@ Decide first:
 
 Build:
 - [x] Write the Phase 2 implementation plan → [2026-12-17-phase-2-fault-catalog.md](2026-12-17-phase-2-fault-catalog.md)
-- [ ] The list of all 100 fault types, with the split drawn
-- [ ] 22 complete fault files, 2 per category (the other 78 are written and tested in Phase 4)
-- [ ] Catalog doc in `v2/docs/`
+- [x] The list of all 100 fault types, with the split drawn
+- [x] 22 complete fault files, 2 per category (the other 78 are written and tested in Phase 4). None has been run yet
+- [x] Catalog doc in `v2/docs/`
+- [ ] Zkaria: review and merge the pull request
 
 Done when: all 100 types are listed and split, and 22 files are written and pass every check.
 
-## Phase 3, Observe tools
+---
+
+## NEXT: Phase 3, Observe tools
 
 Decide first:
 - [ ] Context budget per tool (the model has ~2,048 tokens)
@@ -81,11 +86,16 @@ Done when: they run on the dev machine and in a VM, and their output fits the bu
 
 Decide first:
 - [ ] VM tool: QEMU/KVM + libvirt, Vagrant or Incus
-- [ ] Base image (Debian 13) and how a VM is reset between faults
+- [ ] Base image (Debian 13) and how a VM is reset between faults. It needs the standard kernel: the cloud kernel has no Wi-Fi, sound or graphics (Phase 2 design §9)
+- [ ] Whether the startup faults are tested with a real restart (slower, but a better test)
 
 Build:
 - [ ] Write the Phase 4 implementation plan
-- [ ] One command: fresh VM → inject → check the symptom → reset
+- [ ] One command: fresh VM → inject → check the symptom → reset. It refuses to start on a machine that isn't a VM made for this, and measures time with a clock that the time faults can't change
+- [ ] Run the 22 written fault files and correct them; `tested` only when every variant behaves as in the Phase 2 design §6
+- [ ] Check in the VM whether `wifi-switched-off` also turns off the pretend router: `nmcli radio wifi off` may block every Wi-Fi card. If so, block only the laptop's card with `rfkill` (Phase 2 final review)
+- [ ] Write and test the other 78. The 19 benchmark types among them need 6 with 4 variants and 13 with 3, so the benchmark has exactly 100 cases
+- [ ] Hide the stage props a clever model could notice, such as the fake router's settings or the `dmsetup` table of the dying disk
 
 Done when: every catalog fault reproduces from a clean VM.
 
@@ -93,6 +103,7 @@ Done when: every catalog fault reproduces from a clean VM.
 
 Decide first:
 - [ ] Who writes the correct traces: scripted, by hand, or a larger local model checked in the VM
+- [ ] Whether cases get unrelated background noise, and who answers the AI's approval questions in the benchmark (Phase 2 design §2)
 
 Build:
 - [ ] Write the Phase 5 implementation plan
@@ -107,6 +118,7 @@ Done when: the held-out set was never seen in training, and the baseline is scor
 Decide first:
 - [ ] Which candidate (Qwen3.5 2B, Granite 4.2 3B, Gemma 4 E2B, Ministral 3 3B; baseline Qwen3 1.7B), chosen from measured numbers
 - [ ] Hyperparameters after the first run (start from CLAUDE.md §6)
+- [ ] Whether to also release a model trained on all 100 fault types, clearly marked as not benchmarked
 
 Build:
 - [ ] Write the Phase 6 implementation plan
@@ -114,6 +126,7 @@ Build:
 - [ ] Export GGUF Q4_K_M
 - [ ] Send `REPLY_SCHEMA` to the llama-server we build and check it is accepted; time replies on the 8 GB laptop (the 800-character `summary` limit makes the biggest grammar; Phase 1 Task 4)
 - [ ] Evaluate on an 8 GB, CPU-only machine: speed and faults solved
+- [ ] Zkaria, after the VM benchmark: try the 5 real hardware problems by hand, on a spare machine (Phase 2 design §9; never part of a score)
 
 Done when: the eval report compares our model with the generic one.
 
