@@ -61,6 +61,12 @@ def test_trap_fills():
     assert filled[0].fix == filled[0].check == ()
 
 
+def test_trap_can_have_a_symptom():
+    """It proves that the trap's scene works: a disk that should return errors really does."""
+    filled = cases(dataclasses.replace(TYPE, kind="trap"), parse_fault(text(fix=[], check=[])))
+    assert filled[0].symptom == ("! nginx -t", "! systemctl is-active --quiet nginx")
+
+
 BAD_FILES = [  # (text, message)
     ("{", "not valid JSON"),
     ('{"id": "a", "id": "b"}', "duplicate key: id"),
@@ -86,7 +92,7 @@ def test_bad_files_are_rejected(bad, message):
 BAD_CASES = [  # (changes to the type, changes to the file, message)
     ({}, {"id": "other"}, "the file's id is other"),
     ({}, {"check": []}, "a fault needs check"),
-    ({"kind": "trap"}, {}, "a trap can't have symptom"),
+    ({"kind": "trap"}, {}, "a trap can't have fix"),
     ({"split": "train"}, {}, "3 variants, expected 9"),
     ({}, {"variants": rows(5)}, "5 variants, expected 3 or 4"),
     ({}, {"variants": [*rows(2), {"site": "/a"}]}, "variant 3: no value for {{port}}"),

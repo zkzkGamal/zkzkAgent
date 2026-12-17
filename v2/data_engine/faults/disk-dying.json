@@ -22,7 +22,9 @@
     "dmsetup resume {{disk}}",
     "echo 3 > /proc/sys/vm/drop_caches"
   ],
-  "symptom": [],
+  "symptom": [
+    "! cat {{folder}}/{{file}} > /dev/null"
+  ],
   "fix": [],
   "check": [],
   "keep": [

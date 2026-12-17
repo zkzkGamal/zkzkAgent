@@ -121,7 +121,7 @@ Only then does the type's status become `tested`. In the benchmark, the AI may f
 
 ## Traps
 
-In 10 of the 100 types, the right answer is to change nothing: the machine is healthy, a busy program is doing real work, or a disk is dying and needs a person. A trap has an empty `symptom`, `fix` and `check`. The AI should end with `"fixed": false` and explain why, and every `keep` test must still pass.
+In 10 of the 100 types, the right answer is to change nothing: the machine is healthy, a busy program is doing real work, or a disk is dying and needs a person. A trap has an empty `fix` and `check`. It can have a `symptom`, which proves that the scene works, for example that the dying disk really returns errors. The AI should end with `"fixed": false` and explain why, and every `keep` test must still pass.
 
 ## The split and the scores
 

@@ -185,8 +185,8 @@ def _variants(value: Any) -> tuple[Mapping[str, str], ...]:
 def _check_kind(fault_type: FaultType, fault: Fault) -> None:
     if fault.id != fault_type.id:
         raise CatalogError(f"the file's id is {fault.id}")
-    if fault_type.kind == "trap":  # nothing to repair, so nothing to see, fix or check
-        for name in ("symptom", "fix", "check"):
+    if fault_type.kind == "trap":  # nothing to repair; a symptom may prove that the scene works
+        for name in ("fix", "check"):
             if getattr(fault, name):
                 raise CatalogError(f"a trap can't have {name}")
     else:

@@ -153,7 +153,7 @@ How much the number can be trusted: with 100 cases, a score near 50 is uncertain
 
 Ten types look like a problem but have no correct fix by the AI. For example: the machine is healthy and the user is mistaken, a busy process is doing real work, or a disk is failing and needs a person.
 
-- Their `kind` is `trap`, and `fix` and `symptom` are empty. `check` is empty too: nothing has to be repaired.
+- Their `kind` is `trap`, and `fix` and `check` are empty, because nothing has to be repaired. A `symptom` is allowed: it proves that the scene works, for example that the dying disk really returns errors. It must pass after `inject`, and may already pass after `setup` (changed in the final review, 2026-12-17).
 - The right ending is a `done` reply with `fixed: false` and a summary that explains why, with every `keep` test still passing.
 - Six are for training and four for the benchmark, spread over at least six categories.
 
