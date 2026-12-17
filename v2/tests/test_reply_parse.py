@@ -61,6 +61,11 @@ INVALID = [  # (text, message fragment)
     ('{"step":"rollback","why":"x\\u202ey"}', "why contains a hidden or control character"),
     ('{"step":"rollback","why":"x\\u2066y"}', "why contains a hidden or control character"),
     ('{"step":"rollback","why":"x\\ud800y"}', "why contains a hidden or control character"),
+    # From the final review: every bad reply is a ReplyError, and every hidden character in CLAUDE.md §10 is caught.
+    ('{"step":"done","fixed":' + "1" * 5000 + ',"summary":"s"}', "not valid JSON"),  # json.loads: a plain ValueError
+    ("[" * 100_000, "not valid JSON"),  # json.loads: a RecursionError
+    ('{"step":"rollback","why":"x\\u2065y"}', "why contains a hidden or control character"),
+    ('{"step":"rollback","why":"x\\udb40\\udc02y"}', "why contains a hidden or control character"),  # U+E0002
 ]
 
 # The three examples in the design (§7), verbatim.

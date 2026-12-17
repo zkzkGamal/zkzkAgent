@@ -109,6 +109,8 @@ _ITEM_LIMITS = {"causes": CAUSE_MAX, "cmds": CMD_MAX, "collectors": None}
 # Control (Cc), format (Cf: bidi controls, zero-width, tag characters) and
 # lone surrogates (Cs): the text the user reads must be the text that runs.
 _HIDDEN = frozenset({"Cc", "Cf", "Cs"})
+# The characters of CLAUDE.md §10 that Unicode has not assigned, so they have none of those categories.
+_HIDDEN_UNASSIGNED = frozenset(map(chr, (0x2065, 0xE0000, *range(0xE0002, 0xE0020))))
 
 _STEP_NAMES = frozenset(step.value for step in Step)
 
@@ -146,7 +148,7 @@ def _load(text: str) -> dict:
 
     try:
         reply = json.loads(text, object_pairs_hook=pairs)
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):  # also a number of over 4300 digits, or extreme nesting
         raise ReplyError("not valid JSON") from None
     if repeated:
         raise ReplyError(f"duplicate key: {repeated[0]}")
@@ -172,7 +174,7 @@ def _text(name: str, value: Any, limit: Union[int, None]) -> str:
         raise ReplyError(f"{name} must not be empty")
     if limit is not None and len(value) > limit:
         raise ReplyError(f"{name} is longer than {limit} characters")
-    if any(unicodedata.category(char) in _HIDDEN for char in value):
+    if any(unicodedata.category(char) in _HIDDEN or char in _HIDDEN_UNASSIGNED for char in value):
         raise ReplyError(f"{name} contains a hidden or control character")
     return value
 

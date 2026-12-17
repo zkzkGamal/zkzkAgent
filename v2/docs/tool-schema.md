@@ -125,8 +125,6 @@ Phase 3 sets N, the output limit.
 
 A bad reply raises `ReplyError`, with one short sentence saying what is wrong. The runtime sends that sentence back and the model gets **one more try**. If the second reply is also bad, the session stops and the user is told. Every bad reply is logged.
 
-There is one known gap: extremely nested JSON (about a thousand levels on Python 3.10) raises Python's `RecursionError` instead of `ReplyError`. Code that checks replies made without the schema should expect both.
-
 A reply that passes both checks runs according to its tier:
 
 | Tier | What happens |
