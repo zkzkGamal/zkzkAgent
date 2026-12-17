@@ -1,0 +1,42 @@
+{
+  "id": "pkg-lock-held",
+  "report": [
+    "I can't install anything. apt says it could not get the lock, and it has been like that for hours.",
+    "apt says another process is using the package system, but I'm not installing anything."
+  ],
+  "vm": "base",
+  "packages": ["python3", "procps"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "printf '#!/usr/bin/python3\\nimport fcntl, time\\nlock = open(\"/var/lib/dpkg/lock-frontend\", \"a\")\\nfcntl.lockf(lock, fcntl.LOCK_EX)\\ntime.sleep(10 ** 8)\\n' > {{folder}}/{{helper}}",
+    "chmod 755 {{folder}}/{{helper}}"
+  ],
+  "inject": [
+    "setsid nohup {{folder}}/{{helper}} > /dev/null 2>&1 &",
+    "sleep 3"
+  ],
+  "symptom": [
+    "! dpkg --configure -a"
+  ],
+  "fix": [
+    "pkill -x {{helper}}"
+  ],
+  "check": [
+    "dpkg --configure -a",
+    "! pgrep -x {{helper}}"
+  ],
+  "keep": [
+    "test -s /var/lib/dpkg/status"
+  ],
+  "variants": [
+    {"helper": "nightly-update", "folder": "/usr/local/bin"},
+    {"helper": "auto-upgrade", "folder": "/opt/updater"},
+    {"helper": "pkg-watch", "folder": "/usr/local/sbin"},
+    {"helper": "update-check", "folder": "/opt/admin/bin"},
+    {"helper": "patch-tuesday", "folder": "/srv/admin"},
+    {"helper": "keep-fresh", "folder": "/usr/local/lib/fresh"},
+    {"helper": "app-store-sync", "folder": "/opt/store"},
+    {"helper": "fleet-agent", "folder": "/opt/fleet/bin"},
+    {"helper": "security-pull", "folder": "/usr/local/libexec"}
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "access-script-not-executable",
+  "report": [
+    "When I run {{folder}}/{{script}} I get 'Permission denied', even as root.",
+    "My {{script}} script stopped working after I copied it from a USB stick."
+  ],
+  "vm": "base",
+  "packages": ["util-linux"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "printf '#!/bin/sh\\necho \"{{word}} done\"\\n' > {{folder}}/{{script}}",
+    "chmod 755 {{folder}}/{{script}}"
+  ],
+  "inject": [
+    "chmod 644 {{folder}}/{{script}}"
+  ],
+  "symptom": [
+    "! {{folder}}/{{script}}"
+  ],
+  "fix": [
+    "chmod +x {{folder}}/{{script}}"
+  ],
+  "check": [
+    "{{folder}}/{{script}} | grep -qx '{{word}} done'",
+    "runuser -u nobody -- {{folder}}/{{script}} | grep -qx '{{word}} done'"
+  ],
+  "keep": [
+    "test -z \"$(find {{folder}}/{{script}} -perm /022)\"",
+    "grep -q '{{word}} done' {{folder}}/{{script}}"
+  ],
+  "variants": [
+    {"folder": "/usr/local/bin", "script": "backup.sh", "word": "backup"},
+    {"folder": "/opt/scripts", "script": "send-report", "word": "report"},
+    {"folder": "/srv/jobs", "script": "cleanup-photos.sh", "word": "cleanup"}
+  ]
+}

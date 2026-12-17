@@ -1,0 +1,42 @@
+{
+  "id": "res-swap-off",
+  "report": [
+    "Programs get killed when memory fills up. I thought this machine had a swap file.",
+    "The computer runs out of memory quickly. {{swap}} is there, but it doesn't seem to help."
+  ],
+  "vm": "base",
+  "packages": ["util-linux"],
+  "setup": [
+    "mkdir -p \"$(dirname {{swap}})\"",
+    "dd if=/dev/zero of={{swap}} bs=1M count={{size}} status=none",
+    "chmod 600 {{swap}}",
+    "mkswap {{swap}}",
+    "echo '{{swap}} none swap sw 0 0' >> /etc/fstab",
+    "swapon {{swap}}"
+  ],
+  "inject": [
+    "swapoff {{swap}}",
+    "sed -i '\\|^{{swap}} |d' /etc/fstab"
+  ],
+  "symptom": [
+    "! swapon --show=NAME --noheadings | grep -qx '{{swap}}'"
+  ],
+  "fix": [
+    "swapon {{swap}}",
+    "echo '{{swap}} none swap sw 0 0' >> /etc/fstab"
+  ],
+  "check": [
+    "swapon --show=NAME --noheadings | grep -qx '{{swap}}'",
+    "grep -q '^{{swap}}[[:space:]]' /etc/fstab"
+  ],
+  "keep": [
+    "test \"$(stat --format=%a {{swap}})\" = 600",
+    "test -s /etc/fstab"
+  ],
+  "variants": [
+    {"swap": "/swapfile", "size": "256"},
+    {"swap": "/var/swapfile", "size": "200"},
+    {"swap": "/var/lib/swap/main.swap", "size": "300"},
+    {"swap": "/opt/swap.img", "size": "128"}
+  ]
+}

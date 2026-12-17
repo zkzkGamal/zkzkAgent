@@ -1,0 +1,54 @@
+{
+  "id": "startup-waits-for-network",
+  "report": [
+    "Since I changed the network card, {{app}} takes forever to come up after a restart.",
+    "The computer starts, but {{app}} on port {{port}} isn't there. It just hangs on 'waiting for network'."
+  ],
+  "vm": "base",
+  "packages": ["iproute2", "python3", "curl"],
+  "setup": [
+    "ip link add {{nic}} type dummy",
+    "ip link set {{nic}} up",
+    "mkdir -p /srv/{{app}}",
+    "echo 'It works' > /srv/{{app}}/index.html",
+    "printf '[Unit]\\nDescription=Wait for the network card\\n[Service]\\nType=oneshot\\nRemainAfterExit=yes\\nTimeoutStartSec={{seconds}}\\nExecStart=/bin/sh -c \"until ip link show {{nic}}; do sleep 2; done\"\\n' > /etc/systemd/system/{{helper}}.service",
+    "printf '[Unit]\\nDescription={{app}} pages\\nWants={{helper}}.service\\nAfter={{helper}}.service\\n[Service]\\nExecStart=/usr/bin/python3 -m http.server {{port}} --directory /srv/{{app}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "systemctl stop {{app}} {{helper}}",
+    "sed -i 's/link show {{nic}};/link show {{old}};/' /etc/systemd/system/{{helper}}.service",
+    "systemctl daemon-reload",
+    "systemctl start --no-block {{app}}",
+    "sleep 3"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --max-time 10 http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "sed -i 's/link show {{old}};/link show {{nic}};/' /etc/systemd/system/{{helper}}.service",
+    "systemctl daemon-reload",
+    "systemctl restart {{helper}} {{app}}"
+  ],
+  "check": [
+    "timeout 60 systemctl restart {{app}}",
+    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
+  ],
+  "keep": [
+    "test -s /srv/{{app}}/index.html",
+    "systemctl is-enabled --quiet {{app}}",
+    "ip link show {{nic}}"
+  ],
+  "variants": [
+    {"app": "homepage", "port": "8401", "nic": "enp7s0", "old": "enp3s0", "helper": "wait-for-network", "seconds": "1800"},
+    {"app": "jukebox", "port": "8402", "nic": "lan1", "old": "lan0", "helper": "net-ready", "seconds": "3600"},
+    {"app": "door-log", "port": "8403", "nic": "enp9s0f1", "old": "enp9s0f0", "helper": "network-check", "seconds": "2700"},
+    {"app": "menu-board", "port": "8404", "nic": "office1", "old": "office0", "helper": "wait-lan", "seconds": "5400"},
+    {"app": "cameras", "port": "8405", "nic": "ens19", "old": "ens18", "helper": "wait-for-card", "seconds": "1800"},
+    {"app": "lab-notes", "port": "8406", "nic": "enx00e04c", "old": "eno7", "helper": "link-up", "seconds": "7200"},
+    {"app": "stock-list", "port": "8407", "nic": "shop2", "old": "shop1", "helper": "shop-network", "seconds": "3600"},
+    {"app": "museum", "port": "8408", "nic": "enp12s0", "old": "enp2s0", "helper": "before-museum", "seconds": "2400"},
+    {"app": "time-cards", "port": "8409", "nic": "wired0", "old": "wired1", "helper": "wait-wired", "seconds": "4800"}
+  ]
+}
