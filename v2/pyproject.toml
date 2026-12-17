@@ -21,5 +21,5 @@ linux-ai = "linux_ai.interfaces.cli.main:main"
 version = {attr = "linux_ai.__version__"}
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "../shared/src"]
+pythonpath = ["src", "../shared/src", "."]
 testpaths = ["tests"]
