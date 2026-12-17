@@ -52,16 +52,17 @@ Done when: every board step maps to a tool, and the parser rejects bad replies.
 ## NEXT: Phase 2, Fault catalog
 
 Decide first:
-- [ ] Categories and how many faults in each (~100 in total)
-- [ ] How variants of one fault are made
-- [ ] How faults are split between training and benchmark (benchmark faults never in training)
+- [x] Categories and how many faults in each (~100 in total) → [Phase 2 design](2026-12-17-phase-2-fault-catalog-design.md) F1, F2, §5: 11 categories, 100 types
+- [x] How variants of one fault are made → F3, §6: one template per type with listed values
+- [x] How faults are split between training and benchmark (benchmark faults never in training) → F4, §7: by type, 30 of 100 drawn at random
 
 Build:
-- [ ] Write the Phase 2 implementation plan
-- [ ] One JSON file per fault: inject, symptom, fix, check
+- [x] Write the Phase 2 implementation plan → [2026-12-17-phase-2-fault-catalog.md](2026-12-17-phase-2-fault-catalog.md)
+- [ ] The list of all 100 fault types, with the split drawn
+- [ ] 22 complete fault files, 2 per category (the other 78 are written and tested in Phase 4)
 - [ ] Catalog doc in `v2/docs/`
 
-Done when: every fault has inject, symptom, fix and check, and the split is written down.
+Done when: all 100 types are listed and split, and 22 files are written and pass every check.
 
 ## Phase 3, Observe tools
 
