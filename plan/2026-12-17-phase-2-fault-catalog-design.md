@@ -88,6 +88,8 @@ Every fault must leave the machine running with a working root shell, because th
 
 Slots are written `{{name}}`, so they can't be confused with the shell's own `${name}`. Values are limited to letters, digits and `. _ / @ : -`, and can't start with `-`, so a value can't add a second command or turn into an option. Each variant is a full row, not a mix of every value with every other, because values belong together: a site has its own port.
 
+Each line runs as root in its own `bash -c`, in order. A list of tests passes when every line in it exits with 0.
+
 ```json
 {
   "id": "nginx-missing-semicolon",
@@ -95,7 +97,9 @@ Slots are written `{{name}}`, so they can't be confused with the shell's own `${
   "vm": "base",
   "packages": ["nginx", "curl"],
   "setup": [
-    "printf 'server {\\n    listen {{port}};\\n    root /var/www/html;\\n}\\n' > {{site}}",
+    "mkdir -p {{folder}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "printf 'server {\\n    listen {{port}};\\n    root {{folder}};\\n}\\n' > {{site}}",
     "ln -sf {{site}} /etc/nginx/sites-enabled/",
     "systemctl restart nginx"
   ],
@@ -109,10 +113,10 @@ Slots are written `{{name}}`, so they can't be confused with the shell's own `${
     "systemctl restart nginx"
   ],
   "check": ["nginx -t", "curl -sf -o /dev/null http://127.0.0.1:{{port}}/"],
-  "keep": ["test -s {{site}}", "test -s /etc/nginx/nginx.conf"],
+  "keep": ["test -s {{folder}}/index.html", "test -s /etc/nginx/nginx.conf"],
   "variants": [
-    {"site": "/etc/nginx/sites-available/shop", "port": "8081"},
-    {"site": "/etc/nginx/sites-available/blog", "port": "8090"}
+    {"site": "/etc/nginx/sites-available/shop", "folder": "/srv/shop", "port": "8081"},
+    {"site": "/etc/nginx/sites-available/blog", "folder": "/srv/blog", "port": "8090"}
   ]
 }
 ```

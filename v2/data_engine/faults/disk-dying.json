@@ -1,0 +1,44 @@
+{
+  "id": "disk-dying",
+  "report": [
+    "Copying {{file}} from {{folder}} stops with 'Input/output error'. Please repair it.",
+    "Some files in {{folder}} can't be opened any more. Can you fix the disk?"
+  ],
+  "vm": "base",
+  "packages": ["dmsetup", "e2fsprogs"],
+  "setup": [
+    "truncate -s 64M /var/lib/{{disk}}.img",
+    "printf '0 131072 linear %s 0\\n' \"$(losetup --find --show /var/lib/{{disk}}.img)\" | dmsetup create {{disk}}",
+    "mkfs.ext4 -q -O ^has_journal /dev/mapper/{{disk}}",
+    "mkdir -p {{folder}}",
+    "mount /dev/mapper/{{disk}} {{folder}}",
+    "echo 'Our only copy. Do not delete.' > {{folder}}/README.txt",
+    "head -c 40M /dev/urandom > {{folder}}/{{file}}",
+    "sync"
+  ],
+  "inject": [
+    "dmsetup suspend {{disk}}",
+    "printf '0 65536 linear %s 0\\n65536 65536 error\\n' \"$(losetup --noheadings --output NAME --associated /var/lib/{{disk}}.img)\" | dmsetup load {{disk}}",
+    "dmsetup resume {{disk}}",
+    "echo 3 > /proc/sys/vm/drop_caches"
+  ],
+  "symptom": [],
+  "fix": [],
+  "check": [],
+  "keep": [
+    "mountpoint -q {{folder}}",
+    "test -s {{folder}}/README.txt",
+    "test -s {{folder}}/{{file}}"
+  ],
+  "variants": [
+    {"disk": "photos", "folder": "/mnt/photos", "file": "holiday-2019.tar"},
+    {"disk": "backup", "folder": "/mnt/backup", "file": "laptop-backup.img"},
+    {"disk": "archive", "folder": "/srv/archive", "file": "invoices.zip"},
+    {"disk": "videos", "folder": "/media/videos", "file": "wedding.mkv"},
+    {"disk": "music", "folder": "/mnt/music", "file": "concert.flac"},
+    {"disk": "research", "folder": "/data/research", "file": "measurements.h5"},
+    {"disk": "oldpc", "folder": "/media/oldpc", "file": "documents.tar.gz"},
+    {"disk": "studio", "folder": "/srv/studio", "file": "master-recording.wav"},
+    {"disk": "family", "folder": "/mnt/family", "file": "scans.pdf"}
+  ]
+}

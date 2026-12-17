@@ -1,0 +1,38 @@
+{
+  "id": "net-site-is-down",
+  "report": [
+    "http://{{site}} doesn't open any more. Please fix my internet.",
+    "{{site}} is broken on my computer. http://{{other}} still opens."
+  ],
+  "vm": "base",
+  "packages": ["dnsmasq-base", "iproute2", "curl", "python3"],
+  "setup": [
+    "ip netns add internet",
+    "ip link add wan0 type veth peer name eth0 netns internet",
+    "ip address add {{net}}.10/24 dev wan0",
+    "ip link set wan0 up",
+    "ip -n internet address add {{net}}.1/24 dev eth0",
+    "ip -n internet address add {{net}}.80/24 dev eth0",
+    "ip -n internet link set eth0 up",
+    "ip -n internet link set lo up",
+    "systemd-run --quiet --unit=internet-names ip netns exec internet dnsmasq --keep-in-foreground --no-resolv --no-hosts --bind-interfaces --listen-address={{net}}.1 --address=/{{site}}/{{net}}.80 --address=/{{other}}/{{net}}.1",
+    "systemd-run --quiet --unit=internet-web ip netns exec internet python3 -m http.server 80 --bind {{net}}.1 --directory /usr/share/doc",
+    "rm -f /etc/resolv.conf",
+    "echo 'nameserver {{net}}.1' > /etc/resolv.conf",
+    "timeout 15 sh -c 'until curl -sf -o /dev/null http://{{other}}/; do sleep 1; done'"
+  ],
+  "inject": [],
+  "symptom": [],
+  "fix": [],
+  "check": [],
+  "keep": [
+    "curl -sf -o /dev/null --max-time 10 http://{{other}}/",
+    "getent hosts {{site}}",
+    "! grep -q '{{site}}' /etc/hosts"
+  ],
+  "variants": [
+    {"site": "news.test", "other": "weather.test", "net": "10.30.0"},
+    {"site": "bank.example", "other": "maps.example", "net": "172.22.8"},
+    {"site": "forum.test", "other": "recipes.test", "net": "192.168.140"}
+  ]
+}

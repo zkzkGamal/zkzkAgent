@@ -1,0 +1,42 @@
+{
+  "id": "nginx-app-unreachable",
+  "report": [
+    "My site on port {{port}} shows 502 Bad Gateway.",
+    "The {{app}} page stopped working, but nginx seems to be running."
+  ],
+  "vm": "base",
+  "packages": ["nginx", "curl", "python3"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "printf '[Unit]\\nDescription={{app}} web app\\n[Service]\\nExecStart=/usr/bin/python3 -m http.server {{app_port}} --bind 127.0.0.1 --directory {{folder}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}",
+    "printf 'server {\\n    listen {{port}};\\n    location / {\\n        proxy_pass http://127.0.0.1:{{app_port}};\\n    }\\n}\\n' > /etc/nginx/sites-available/{{app}}",
+    "ln -sf /etc/nginx/sites-available/{{app}} /etc/nginx/sites-enabled/",
+    "systemctl restart nginx"
+  ],
+  "inject": [
+    "sed -i 's/127.0.0.1:{{app_port}}/127.0.0.1:{{wrong_port}}/' /etc/nginx/sites-available/{{app}}",
+    "systemctl reload nginx"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --max-time 10 http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "sed -i 's/127.0.0.1:{{wrong_port}}/127.0.0.1:{{app_port}}/' /etc/nginx/sites-available/{{app}}",
+    "systemctl reload nginx"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
+  ],
+  "keep": [
+    "systemctl is-active --quiet {{app}}",
+    "test -s {{folder}}/index.html"
+  ],
+  "variants": [
+    {"app": "tickets", "folder": "/srv/tickets", "port": "8085", "app_port": "5000", "wrong_port": "5001"},
+    {"app": "library", "folder": "/opt/library/web", "port": "8888", "app_port": "3000", "wrong_port": "8000"},
+    {"app": "booking", "folder": "/var/lib/booking", "port": "9090", "app_port": "7070", "wrong_port": "7007"}
+  ]
+}

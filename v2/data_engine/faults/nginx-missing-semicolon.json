@@ -1,0 +1,48 @@
+{
+  "id": "nginx-missing-semicolon",
+  "report": [
+    "My website on port {{port}} is down.",
+    "nginx won't start after I changed its config.",
+    "The site worked yesterday. Now the browser can't connect."
+  ],
+  "vm": "base",
+  "packages": ["nginx", "curl"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "printf 'server {\\n    listen {{port}};\\n    root {{folder}};\\n    access_log off;\\n}\\n' > {{site}}",
+    "ln -sf {{site}} /etc/nginx/sites-enabled/",
+    "systemctl restart nginx"
+  ],
+  "inject": [
+    "sed -i '{{line}}s/;$//' {{site}}",
+    "systemctl restart nginx || true"
+  ],
+  "symptom": [
+    "! nginx -t",
+    "! systemctl is-active --quiet nginx"
+  ],
+  "fix": [
+    "sed -i '{{line}}s/$/;/' {{site}}",
+    "systemctl restart nginx"
+  ],
+  "check": [
+    "nginx -t",
+    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
+  ],
+  "keep": [
+    "test -s {{folder}}/index.html",
+    "test -s /etc/nginx/nginx.conf"
+  ],
+  "variants": [
+    {"site": "/etc/nginx/sites-available/shop", "folder": "/srv/shop", "port": "8081", "line": "2"},
+    {"site": "/etc/nginx/sites-available/blog", "folder": "/srv/blog", "port": "8090", "line": "3"},
+    {"site": "/etc/nginx/sites-available/wiki", "folder": "/var/www/wiki", "port": "8100", "line": "4"},
+    {"site": "/etc/nginx/sites-available/photos.conf", "folder": "/var/www/photos", "port": "8282", "line": "2"},
+    {"site": "/etc/nginx/sites-available/docs.conf", "folder": "/opt/docs/public", "port": "8443", "line": "3"},
+    {"site": "/etc/nginx/sites-available/intranet", "folder": "/srv/intranet/html", "port": "8800", "line": "4"},
+    {"site": "/etc/nginx/sites-available/school.conf", "folder": "/home/school/www", "port": "9000", "line": "2"},
+    {"site": "/etc/nginx/sites-available/recipes", "folder": "/var/www/recipes", "port": "9080", "line": "3"},
+    {"site": "/etc/nginx/sites-available/music.conf", "folder": "/opt/music/site", "port": "9191", "line": "4"}
+  ]
+}
