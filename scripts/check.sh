@@ -44,7 +44,7 @@ no_network_code() {
 
 no_hidden_unicode() {
     local status=0
-    grep -rnP "[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{FEFF}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
+    grep -rnP "[\x{061C}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{E0000}-\x{E007F}]" --include="*.md" --include="*.py" --include="*.sh" --include="*.yml" --include="*.toml" . || status=$?
     [ "$status" -eq 1 ]
 }
 

@@ -131,14 +131,14 @@
   <rect class="frame" x="60" y="730" width="1480" height="160" rx="14"/>
 
   <rect class="box" x="100" y="760" width="240" height="100" rx="10"/>
-  <text class="bt" x="220" y="792" text-anchor="middle">Fine-tune Qwen3</text>
-  <text class="bx" x="220" y="815" text-anchor="middle">QLoRA (Unsloth) on RTX 5050</text>
-  <text class="bx" x="220" y="835" text-anchor="middle">0.6B · 1.7B · 4B</text>
+  <text class="bt" x="220" y="792" text-anchor="middle">Fine-tune a small model</text>
+  <text class="bx" x="220" y="815" text-anchor="middle">(Q)LoRA (Unsloth) on RTX 5050</text>
+  <text class="bx" x="220" y="835" text-anchor="middle">5 candidates, ~2–3B</text>
 
   <rect class="box" x="390" y="760" width="240" height="100" rx="10"/>
   <text class="bt" x="510" y="792" text-anchor="middle">Export GGUF Q4_K_M</text>
-  <text class="bx" x="510" y="815" text-anchor="middle">~1.1 GB for 1.7B</text>
-  <text class="bx" x="510" y="835" text-anchor="middle">~2.5 GB for 4B</text>
+  <text class="bx" x="510" y="815" text-anchor="middle">runs on CPU,</text>
+  <text class="bx" x="510" y="835" text-anchor="middle">fits in 8 GB RAM</text>
 
   <rect class="box" x="680" y="760" width="240" height="100" rx="10"/>
   <text class="bt" x="800" y="792" text-anchor="middle">llama-server + ai CLI</text>
@@ -162,12 +162,12 @@
 
   <!-- Open questions -->
   <text class="h2" x="60" y="950">Open questions</text>
-  <text class="q" x="60" y="992">Model size: 1.7B or 4B?</text>
-  <text class="qs" x="60" y="1016">measure both on 8 GB, CPU only</text>
+  <text class="q" x="60" y="992">Which base model?</text>
+  <text class="qs" x="60" y="1016">5 candidates, measured in Phase 6</text>
   <text class="q" x="440" y="992">Base distro: Debian 13?</text>
   <text class="qs" x="440" y="1016">the default, not final</text>
   <text class="q" x="820" y="992">Tool schema and JSON reply</text>
-  <text class="qs" x="820" y="1016">define first (Phase 1)</text>
+  <text class="qs" x="820" y="1016">defined in Phase 1</text>
   <text class="q" x="1200" y="992">Fault catalog</text>
   <text class="qs" x="1200" y="1016">full list for the VMs (Phase 2)</text>
 </svg>

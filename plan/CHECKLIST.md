@@ -10,7 +10,7 @@ Work top to bottom. Every box is one step: Claude proposes it, Zkaria says OK, C
 
 ---
 
-## Phase 0, Foundations: done on the branch, merge pending
+## Phase 0, Foundations: done (merged 2026-12-07, pull request #2)
 
 Plan: [2026-12-07-phase-0-foundations.md](2026-12-07-phase-0-foundations.md) · Branch: `v2-phase-0-foundations`
 
@@ -23,28 +23,33 @@ Plan: [2026-12-07-phase-0-foundations.md](2026-12-07-phase-0-foundations.md) · 
 - [x] 7. Wrap-up: every suite green, no v1 file changed; import rules fail loudly on a wrong path
 
 **After Phase 0** (pull request flow, decided 2026-12-07):
-- [ ] Claude: final self-review of the branch, fixes with Zkaria's OK
-- [ ] Claude: push `v2-phase-0-foundations` and tag `v1`, open the pull request, watch CI (a failing job is a new step, with Zkaria's OK)
-- [ ] Zkaria: review and merge the pull request (Claude never merges)
-- [ ] Zkaria: protect `main` in Settings → Branches, requiring the CI checks, after the first green run
+- [x] Claude: final self-review of the branch, fixes with Zkaria's OK
+- [x] Claude: push `v2-phase-0-foundations` and tag `v1`, open the pull request, watch CI (a failing job is a new step, with Zkaria's OK)
+- [x] Zkaria: review and merge the pull request (Claude never merges)
+- [ ] Zkaria: protect `main` in Settings → Branches, requiring the CI checks, after the first green run (checked 2026-12-17: `main` is protected, but no CI check is required yet)
 
 ---
 
-## NEXT: Phase 1, Tool set and JSON reply format
+## Phase 1, Tool set and JSON reply format: done on the branch, merge pending
+
+Guide: [v2/docs/tool-schema.md](../v2/docs/tool-schema.md) · Branch: `v2-phase-1-tool-schema`
 
 Decide first:
-- [ ] Which tools, one or more for each loop step (observe, hypothesize, probe, snapshot, fix, verify)
-- [ ] The reply shape (`{"cmd": ...}`, `{"answer": ...}`, ...) and where the "why" goes
-- [ ] Strict or lenient parsing; does v1's `safe_json_parse` move into `shared/`?
+- [x] Which tools, one or more for each loop step (observe, hypothesize, probe, snapshot, fix, verify) → [Phase 1 design](2026-12-07-phase-1-tool-schema-design.md) D3, D5, §6
+- [x] The reply shape (`{"cmd": ...}`, `{"answer": ...}`, ...) and where the "why" goes → D2, D4, D6, D8, §7
+- [x] Strict or lenient parsing; does v1's `safe_json_parse` move into `shared/`? → strict (D7, D9, §10); it stays in v1 (D10)
 
 Build:
-- [ ] Write the Phase 1 implementation plan
-- [ ] `v2/docs/tool-schema.md`
-- [ ] Domain types and the reply parser, with tests
+- [x] Write the Phase 1 implementation plan → [2026-12-07-phase-1-tool-schema.md](2026-12-07-phase-1-tool-schema.md)
+- [x] `v2/docs/tool-schema.md`, with every example tested
+- [x] Domain types, the reply parser, the schema for llama-server and the safety-tier check, with tests
+- [ ] Zkaria: review and merge the pull request
 
 Done when: every board step maps to a tool, and the parser rejects bad replies.
 
-## Phase 2, Fault catalog
+---
+
+## NEXT: Phase 2, Fault catalog
 
 Decide first:
 - [ ] Categories and how many faults in each (~100 in total)
@@ -92,20 +97,21 @@ Build:
 - [ ] Write the Phase 5 implementation plan
 - [ ] Trace recorder
 - [ ] Dataset (train / held-out) and the benchmark runner
-- [ ] Generic Qwen3 baseline score
+- [ ] Generic-model baseline score
 
 Done when: the held-out set was never seen in training, and the baseline is scored.
 
 ## Phase 6, Fine-tune and evaluate
 
 Decide first:
-- [ ] 1.7B or 4B (0.6B too), chosen from measured numbers
+- [ ] Which candidate (Qwen3.5 2B, Granite 4.2 3B, Gemma 4 E2B, Ministral 3 3B; baseline Qwen3 1.7B), chosen from measured numbers
 - [ ] Hyperparameters after the first run (start from CLAUDE.md §6)
 
 Build:
 - [ ] Write the Phase 6 implementation plan
-- [ ] QLoRA with Unsloth on the RTX 5050 (PyTorch on CUDA 12.8+)
+- [ ] QLoRA (or 16-bit LoRA where Unsloth advises it) with Unsloth on the RTX 5050 (PyTorch on CUDA 12.8+)
 - [ ] Export GGUF Q4_K_M
+- [ ] Send `REPLY_SCHEMA` to the llama-server we build and check it is accepted; time replies on the 8 GB laptop (the 800-character `summary` limit makes the biggest grammar; Phase 1 Task 4)
 - [ ] Evaluate on an 8 GB, CPU-only machine: speed and faults solved
 
 Done when: the eval report compares our model with the generic one.
@@ -119,6 +125,7 @@ Decide first:
 Build:
 - [ ] Write the Phase 7 implementation plan
 - [ ] `ai` CLI with the agent loop
+- [ ] The approval screen flags non-ASCII characters in a command before you say yes (lookalikes such as `lѕ`; Phase 1 design D11)
 - [ ] `llama-server` built static, systemd unit on `127.0.0.1:8080`
 - [ ] Debian 13 ISO via live-build, model at `/usr/share/linux-ai/model.gguf`
 
