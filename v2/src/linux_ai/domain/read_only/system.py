@@ -69,6 +69,19 @@ def _visudo(words: tuple[str, ...], paths: Paths, program: str) -> None:
         check_contents(file, paths)
 
 
+_SSH_KEYGEN = Options(short="lv", short_valued="fE")
+
+
+def _ssh_keygen(words: tuple[str, ...], paths: Paths, program: str) -> None:
+    """Only with -l, which shows the fingerprints of the keys in a file. Without -f it would ask for a file."""
+    found, others = read_options(words, _SSH_KEYGEN, program)
+    files = [value for name, value in found if name == "-f" and value is not None]
+    if others or not files or "-l" not in {name for name, _ in found}:
+        raise Refused("ssh-keygen is only read-only as 'ssh-keygen -l -f FILE'.")
+    for file in files:
+        check_contents(file, paths)
+
+
 _X509_ALONE = names(
     "-noout -text -dates -startdate -enddate -subject -issuer -fingerprint -serial -email -hash -modulus "
     "-pubkey -purpose -ocsp_uri"
@@ -183,6 +196,7 @@ SYSTEM_RULES: dict[str, Rule] = {
         words=r"[A-Z_][A-Z0-9_]*=.*|\+|/[\w./+@-]+",  # FIELD=value, or a program's path
         options=Options(
             short="abelmqrxkN", short_valued="unptTgoSUF", maybe_number=names("-b --boot"),
+            negative=names("-S -U --since --until"),
             long=_SYSTEMD | names(
                 "--all --full --no-full --pager-end --merge --quiet --reverse --catalog --dmesg --no-hostname "
                 "--utc --truncate-newline --list-boots --list-invocations --disk-usage --fields --header"
@@ -248,6 +262,7 @@ SYSTEM_RULES: dict[str, Rule] = {
     # lspci: -xxx can crash devices, and -q asks the network
     "lspci": WordRule(options=Options(short="mtvkbDn", short_valued="sd")),
     "lsusb": WordRule(options=Options(short="vt", short_valued="sd", long=names("--verbose --tree"))),
+    "which": WordRule(words=r"[\w.+-]+", options=Options(short="as")),
     # Users and login
     "chage": WordRule(needs=names("-l --list"), words=_USER, most=1, options=Options(
         short="li", long=names("--list --iso8601"),
@@ -256,6 +271,7 @@ SYSTEM_RULES: dict[str, Rule] = {
         short="Sa", long=names("--status --all"),
     )),
     "visudo": _visudo,
+    "ssh-keygen": _ssh_keygen,
     "crontab": WordRule(needs=names("-l"), options=Options(short="l", short_valued="u")),
     "sshd": WordRule(needs=names("-t -T -G"), options=Options(short="tTGq", short_valued="C")),
     # Packages

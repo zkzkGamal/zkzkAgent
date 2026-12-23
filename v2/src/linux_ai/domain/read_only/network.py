@@ -129,7 +129,12 @@ NETWORK_RULES: dict[str, Rule] = {
     "getent": WordRule(  # never shadow and gshadow; hosts asks the DNS server, so one name at a time
         commands=names("passwd group services protocols hosts ahosts ahostsv4 ahostsv6"), words=r"[\w.@$:-]+", most=1,
     ),
-    # no resolvectl: even `resolvectl status` starts a stopped systemd-resolved, which hides the problem
+    # no resolvectl: even `resolvectl status` starts a stopped systemd-resolved, which hides the problem.
+    # networkctl doesn't start systemd-networkd (tried on Debian 13).
+    "networkctl": WordRule(bare=True, commands=names("list status"), words=r"[\w.@:*?\[\]-]+", options=Options(
+        short="asl", short_valued="n", long=names("--all --stats --full --no-legend --no-pager"),
+        long_valued=names("--lines"),
+    )),
     "nmcli": _nmcli,
     "nft": only("list ruleset", "-a list ruleset", "list tables"),
     "iptables": _IPTABLES, "ip6tables": _IPTABLES,

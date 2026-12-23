@@ -22,7 +22,8 @@ PASS = [
     "systemctl --user status pipewire", "systemctl status 'nginx*'",
     "systemctl list-units --state=failed,auto-restart --plain --no-legend --no-pager",
     "journalctl -u nginx -n 30 --no-pager", "journalctl -xeu nginx", "journalctl -b", "journalctl -b -1 -p err",
-    "journalctl -b-1", "journalctl --boot=-1", 'journalctl --since "1 hour ago"', "journalctl _PID=1",
+    "journalctl -b-1", "journalctl --boot=-1", 'journalctl --since "1 hour ago"', "journalctl --since -10m",
+    "journalctl -u ssh -S '-1h 30min' -U -5m", "journalctl _PID=1",
     "journalctl /usr/sbin/nginx", "journalctl -k -b -p warning -n 500 -o short --no-hostname --no-pager",
     "systemd-analyze", "systemd-analyze blame", "systemd-analyze critical-chain nginx.service",
     "loginctl list-sessions",
@@ -35,6 +36,8 @@ PASS = [
     # users and login
     "getent passwd sara", "getent group", "chage -l sara", "passwd -S sara", "visudo -c",
     "visudo -cf /etc/sudoers.d/backup", "crontab -l", "crontab -l -u sara", "sshd -t", "sshd -T",
+    "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub", "ssh-keygen -l -E md5 -f /home/sara/.ssh/known_hosts",
+    "which nginx", "which -a python3",
     # packages
     "dpkg -l nginx", "dpkg -l 'nginx*'", "dpkg --audit", "dpkg -S /usr/sbin/nginx", "dpkg -V nginx",
     "dpkg-query -L nginx",
@@ -52,6 +55,7 @@ PASS = [
 REFUSED = [
     # logs: deleting, rotating, writing a file, waiting for ever
     "journalctl --vacuum-size=1M", "journalctl --vacuum-si=1M", "journalctl --rotate", "journalctl --flush",
+    "journalctl --since --rotate", "journalctl --since -f", "journalctl -n -10m",
     "journalctl --cursor-file=/tmp/c", "journalctl -f", "journalctl -fu nginx", "journalctl -D /tmp",
     # services
     "systemctl restart nginx", "systemctl start nginx", "systemctl edit nginx", "systemctl show-environment",
@@ -75,6 +79,9 @@ REFUSED = [
     # users and login
     "passwd", "passwd sara", "passwd -l sara", "passwd -S -l sara", "chage -E 0 sara", "chage -l -E 0 sara", "crontab",
     "crontab -r", "crontab -e", "crontab jobs.txt", "crontab -l jobs.txt", "visudo", "visudo -f /etc/sudoers.d/x",
+    "ssh-keygen", "ssh-keygen -l", "ssh-keygen -f /tmp/new", "ssh-keygen -lf /home/sara/.ssh/id_ed25519",
+    "ssh-keygen -R host -f /home/sara/.ssh/known_hosts", "ssh-keygen -l -f /tmp/a.pub -t rsa", "ssh-keygen -lf /tmp/a.pub b",
+    "ssh-keygen -p -f /tmp/a", "ssh-keygen -lf /dev/watchdog",
     "visudo -c -f /etc/shadow", "sshd", "sshd -f /tmp/c -t", "sshd -D", "getent shadow", "getent gshadow", "getent",
     # packages
     "apt-get install nginx", "apt-get -s -o Debug::NoLocking=1 install nginx", "apt-get -s update",

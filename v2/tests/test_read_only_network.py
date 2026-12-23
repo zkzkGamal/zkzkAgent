@@ -14,6 +14,7 @@ PASS = [
     "ss -tulnp", "ss -s", "ss -tn state established", "ss -tlnp 'sport = :80'",
     "ping -c 3 192.168.1.1", "ping -c1 -W 2 example.org", "ping -4 -n -c 5 -I wlan0 example.org",
     "getent hosts example.org", "getent ahosts example.org",
+    "networkctl", "networkctl list --no-pager", "networkctl status eth0", "networkctl status -n 20",
     "nmcli", "nmcli general status", "nmcli device status", "nmcli dev show wlan0",
     "nmcli -f SSID,SIGNAL device wifi list",
     "nmcli connection show", "nmcli con show --active", "nmcli connection show 'Home Wi-Fi'", "nmcli radio",
@@ -40,6 +41,7 @@ REFUSED = [
     "ping -c 3 -i 0 x", "ping -c 3 -b 192.168.1.255", "ping -c 3 a b",
     "getent hosts a.org b.org",
     "resolvectl status", "resolvectl dns eth0 1.1.1.1",  # even a look starts a stopped systemd-resolved
+    "networkctl down eth0", "networkctl reload", "networkctl edit eth0", "networkctl cat eth0", "networkctl list --runtime",
     "nmcli -s connection show home", "nmcli --show-secrets connection show home", "nmcli -show-secrets con show home",
     "nmcli radio wifi off", "nmcli r wifi off", "nmcli connection up home", "nmcli c u home", "nmcli con delete home",
     "nmcli device disconnect wlan0", "nmcli device wifi show-password", "nmcli device wifi connect home password x",

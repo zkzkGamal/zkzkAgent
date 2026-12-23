@@ -48,8 +48,8 @@ FILE_RULES: dict[str, Rule] = {
         short="AbeEnstTuv",
         long=names("--show-all --number-nonblank --show-ends --number --squeeze-blank --show-tabs --show-nonprinting"),
     )),
-    "head": FileRule(reads=True, options=_HEAD),
-    "tail": FileRule(reads=True, options=_HEAD),  # no -f, -F, --follow, --retry, --pid
+    "head": FileRule(reads=True, count_first=True, options=_HEAD),
+    "tail": FileRule(reads=True, count_first=True, options=_HEAD),  # no -f, -F, --follow, --retry, --pid
     "wc": FileRule(reads=True, options=Options(  # no --files0-from
         short="cmlLw", long=names("--bytes --chars --lines --max-line-length --words"), long_valued=names("--total"),
     )),

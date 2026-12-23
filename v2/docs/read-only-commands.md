@@ -27,16 +27,16 @@ It would need your explicit yes.
 | Group | Programs | Only like this |
 |---|---|---|
 | Show a file | `cat` `head` `tail` `wc` `grep` `file` `cmp` `diff` | Not the [files below](#files-that-are-never-read-without-your-yes). No `tail -f`, `grep -R` or `diff -r`. `grep -r` and `diff` read a whole folder only if it has at most 10,000 files and none of them is secret |
-| Show names, owners and sizes | `ls` `stat` `find` `du` `namei` `readlink` `realpath` `lsattr` `getfacl` | `find` only searches: no `-delete` or `-exec` |
+| Show names, owners and sizes | `ls` `stat` `find` `du` `namei` `readlink` `realpath` `lsattr` `getfacl` `which` | `find` only searches: no `-delete` or `-exec` |
 | Disks | `df` `lsblk` `findmnt` `swapon` `lsof` `lvs` `vgs` `pvs` | `swapon` only with `--show` |
 | Processes and memory | `ps` `top` `pgrep` `free` `uptime` | `ps` never shows the environment of programs, which can hold passwords. `top` only with `-b` |
 | Services, logs and startup | `systemctl` `journalctl` `systemd-analyze` `loginctl` | Only what shows something, such as `systemctl status`. `systemctl show` only with the name of a unit |
 | This system | `uname` `hostname` `date` `timedatectl` `id` `groups` `whoami` `sysctl` `lsmod` `modinfo` `lspci` `lsusb` | No new name, time or setting |
-| Users and login | `getent` `chage` `passwd` `visudo` `crontab` `sshd` | Only `chage -l`, `passwd -S`, `visudo -c`, `crontab -l`, and `sshd` with `-t`, `-T` or `-G` |
+| Users and login | `getent` `chage` `passwd` `visudo` `crontab` `sshd` `ssh-keygen` | Only `chage -l`, `passwd -S`, `visudo -c`, `crontab -l`, `ssh-keygen -l`, and `sshd` with `-t`, `-T` or `-G` |
 | Packages | `dpkg` `dpkg-query` `apt-cache` `apt-mark` `apt-get` | `apt-get` only as a rehearsal, with `-s`. As root, apt may refresh its own cache in `/var/cache/apt` |
 | Desktop hardware | `rfkill` `iw` `wpctl` `pactl` `aplay` | Only listing and showing |
 | Web servers | `nginx` `apache2ctl` `openssl` | Only checking the settings, and showing a certificate with `openssl x509`. `nginx -t` creates its log files, its temporary folders and an empty pid file if they are missing |
-| Network | `ip` `ss` `nmcli` `nft` `iptables` `ip6tables` `ufw` | Only showing. `nmcli` never shows saved Wi-Fi passwords |
+| Network | `ip` `ss` `networkctl` `nmcli` `nft` `iptables` `ip6tables` `ufw` | Only showing. `nmcli` never shows saved Wi-Fi passwords |
 | Network tests | `ping` `curl` | See [below](#network-tests) |
 
 ## What is never read-only
@@ -55,6 +55,7 @@ It would need your explicit yes.
 | `diff /etc /mnt/backup/etc` | Compares every file in both folders, including the password file |
 | `cat /proc/123/fd/3` | Can take data away from the running program 123 |
 | `cat /proc/self/cwd/etc/hostname` | Can mean another file for the check than for the command |
+| `systemd-analyze verify nginx.service` | As root it writes to `/run/systemd` |
 | `dmesg` | `journalctl -k` shows the same messages |
 | `blkid` | Can write a cache file. `lsblk -f` shows the same |
 

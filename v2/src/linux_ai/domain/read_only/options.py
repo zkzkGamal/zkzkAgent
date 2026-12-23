@@ -20,11 +20,11 @@ class Options:
     long: frozenset[str] = frozenset()  # --name
     long_valued: frozenset[str] = frozenset()  # --name=value or --name value
     long_optional: frozenset[str] = frozenset()  # --name or --name=value, never the next word
-    negative: frozenset[str] = frozenset()  # options whose value may be a negative number
+    negative: frozenset[str] = frozenset()  # options whose value may be a negative number or time: --since -10m
     maybe_number: frozenset[str] = frozenset()  # options without a value that a number may follow: -b -1
 
 
-_NEGATIVE_NUMBER = re.compile(r"-[0-9]+")
+_NEGATIVE = re.compile(r"-[0-9][0-9a-z ]*")
 _NUMBER = re.compile(r"[-+]?[0-9]+")
 
 
@@ -44,7 +44,7 @@ def read_options(
         if not waiting:
             raise Refused(f"{name} needs a value.")
         text = waiting.pop()
-        if text.startswith("-") and not (name in options.negative and _NEGATIVE_NUMBER.fullmatch(text)):
+        if text.startswith("-") and not (name in options.negative and _NEGATIVE.fullmatch(text)):
             raise Refused(f"The value of {name} starts with '-', so it could be read as an option.")
         return text
 

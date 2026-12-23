@@ -18,6 +18,8 @@ PASS = [
     "cat /etc/fstab",
     "head -n 20 /var/log/syslog",
     "tail -n 50 /var/log/nginx/error.log",
+    "tail -50 /var/log/nginx/error.log",  # the old short way to write -n 50
+    "head -20 /etc/fstab",
     "ls -la /srv/photos",
     "stat -c %U /srv/app",
     "find /var/log -name '*.gz' -size +10M",
@@ -44,6 +46,8 @@ PASS = [
 REFUSED = [
     "tail -f /var/log/syslog",
     "tail --follow /var/log/syslog",
+    "tail -50f /var/log/syslog", "tail -50 -f /var/log/syslog", "tail -50 /etc/shadow", "cat -50 /etc/fstab",
+    "tail /etc/fstab -50",  # only in front
     "file -C",
     "file -m magic /bin/ls",
     "find / -delete",

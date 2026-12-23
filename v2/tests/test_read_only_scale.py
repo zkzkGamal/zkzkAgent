@@ -30,7 +30,7 @@ for module in MODULES:
 
 # Programs whose rule keeps its options outside `rule.options`
 OPTIONS = {
-    "ps": system._PS, "visudo": system._VISUDO, "ping": network._PING, "curl": network._CURL, "nmcli": network._NMCLI,
+    "ps": system._PS, "visudo": system._VISUDO, "ssh-keygen": system._SSH_KEYGEN, "ping": network._PING, "curl": network._CURL, "nmcli": network._NMCLI,
 }
 # Programs that read options in their own way: the only option words they may ever accept
 OWN_WORDS = {
@@ -52,10 +52,13 @@ def listed(word, following, options):
 
     `following` is the next word, which an option takes as its value if none is joined to it.
     """
-    can_follow = following is not None and not following.startswith("-")
+    def takes(name):  # may the next word be its value?
+        is_time_or_number = name in options.negative and re.fullmatch(r"-[0-9][0-9a-z ]*", following or "")
+        return following is not None and bool(not following.startswith("-") or is_time_or_number)
+
     if word.startswith("--"):
         name, joined = re.fullmatch(r"(--[^=]*)(=.*)?", word, re.DOTALL).groups()
-        if joined or can_follow and name in options.long_valued:
+        if joined or takes(name) and name in options.long_valued:
             return name in options.long_valued | options.long_optional
         return name in options.long | options.long_optional
     for at, letter in enumerate(word):
@@ -64,7 +67,7 @@ def listed(word, following, options):
         if letter in options.short_optional:
             return True  # the rest of the word is its value
         if letter in options.short_valued:
-            return at < len(word) - 1 or can_follow
+            return at < len(word) - 1 or takes("-" + letter)
         if "-" + letter in options.maybe_number and re.fullmatch(r"[-+]?[0-9]+", word[at + 1:]):
             return True
         if letter not in options.short:
@@ -103,6 +106,8 @@ def test_options_at_scale(program):
             continue
         accepted += 1
         assert verdict.argv == tuple(words)
+        if first and program in ("head", "tail") and re.fullmatch(r"-[0-9]+", word):
+            continue  # `tail -50 FILE`, the old short way to write -n 50
         if program in OWN_WORDS:
             assert re.fullmatch(OWN_WORDS[program], word), words
         elif options is not None:

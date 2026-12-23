@@ -62,8 +62,11 @@ class FileRule:
     pattern_first: bool = False  # the first other word is a pattern, unless -e gave one
     recursive: frozenset[str] = frozenset()  # the options that go into subfolders
     folders: bool = False  # reads the files in a folder even without such an option
+    count_first: bool = False  # the first word may be a number of lines: `tail -50 FILE`
 
     def __call__(self, words: tuple[str, ...], paths: Paths, program: str) -> None:
+        if self.count_first and words and re.fullmatch(r"-[0-9]+", words[0]):
+            words = words[1:]
         found, others = read_options(words, self.options, program)
         given = {name for name, _ in found}
         if self.pattern_first and not given & {"-e", "--regexp"}:
