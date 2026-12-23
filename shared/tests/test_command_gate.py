@@ -47,3 +47,15 @@ def test_v1_argv_is_exact(tmp_path):
     ]
     (tmp_path / "a.txt").write_text("a")
     assert command_argv("ls *.txt", cwd=tmp_path) == ["ls", "a.txt"]
+
+
+def test_local_paths_real_follows_links(tmp_path):
+    from zkzk_shared.infrastructure.command_gate import LocalPaths
+
+    (tmp_path / "target").write_text("x")
+    (tmp_path / "link").symlink_to(tmp_path / "target")
+    target = str((tmp_path / "target").resolve())
+    paths = LocalPaths(cwd=tmp_path)
+    assert paths.real("link") == target  # relative: from cwd, not from the process's folder
+    assert paths.real(str(tmp_path / "link")) == target
+    assert paths.real(str(tmp_path / "sub" / ".." / "target")) == target

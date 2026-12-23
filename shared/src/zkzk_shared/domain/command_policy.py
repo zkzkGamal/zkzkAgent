@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import enum
 import shlex
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Protocol
@@ -71,6 +71,14 @@ class Paths(Protocol):
     def glob(self, pattern: str) -> list[str]:
         """The paths `pattern` matches, in any order; empty if none."""
 
+    def real(self, path: str) -> str:
+        """`path` with every link followed, made absolute, like os.path.realpath."""
+
+
+# Gets a read-only program's words (without the program) and returns why they are
+# refused, or None. v2 uses it to read each program's options itself (Phase 3 design §8.1).
+Check = Callable[[tuple[str, ...], Paths], "str | None"]
+
 
 @dataclass(frozen=True)
 class CommandPolicy:
@@ -81,6 +89,10 @@ class CommandPolicy:
     literal_args: frozenset[str] = frozenset()
     # programs that are plain writes
     writes: frozenset[str] = frozenset()
+    # per program, a check of its words, run after option_rules
+    checks: Mapping[str, Check] = field(default_factory=dict)
+    # False: ~ and wildcards stay as typed, so what is shown is exactly what runs
+    expand: bool = True
 
     def __post_init__(self) -> None:
         # Frozen means frozen: keep read-only copies, so no caller can widen the policy
@@ -92,6 +104,7 @@ class CommandPolicy:
         set_(self, "option_rules", MappingProxyType(
             {program: frozenset(options) for program, options in self.option_rules.items()}
         ))
+        set_(self, "checks", MappingProxyType(dict(self.checks)))
 
     def classify(self, command: str, paths: Paths) -> Verdict:
         """The tier of `command`, and for READ_ONLY the argv to run without a shell."""
@@ -118,6 +131,9 @@ class CommandPolicy:
 
     def _read_only(self, program: str, args: list[str], paths: Paths) -> Verdict:
         argv = [program]
+        if not self.expand:
+            argv += args
+            args = []  # nothing to expand: the words run exactly as typed
         for word in args:
             if word.startswith("~"):
                 word = paths.home(word)
@@ -136,6 +152,14 @@ class CommandPolicy:
             option = next((w for w in argv[1:] if w.startswith("-") and w not in allowed), None)
             if option is not None:
                 return _dangerous(f"{option!r} is not one of {program}'s read-only options.")
+        check = self.checks.get(program)
+        if check is not None:
+            try:
+                refused = check(tuple(argv[1:]), paths)
+            except Exception:  # a bug in a check must never make a command read-only
+                return _dangerous(f"The check for {program} failed.")
+            if refused is not None:
+                return _dangerous(refused)
         return Verdict(Tier.READ_ONLY, tuple(argv), f"{program} is on the read-only list.")
 
 

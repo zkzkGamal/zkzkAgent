@@ -14,7 +14,7 @@ from zkzk_shared.domain.command_policy import V1_POLICY, CommandPolicy, Verdict
 
 
 class LocalPaths:
-    """Expands ~ and globs on this machine; relative globs from `cwd` (None: the process's)."""
+    """Expands ~ and globs and follows links on this machine; relative paths from `cwd` (None: the process's)."""
 
     def __init__(self, cwd: str | os.PathLike[str] | None = None) -> None:
         self._cwd = cwd
@@ -24,6 +24,11 @@ class LocalPaths:
 
     def glob(self, pattern: str) -> list[str]:
         return glob.glob(pattern, root_dir=None if os.path.isabs(pattern) else self._cwd)
+
+    def real(self, path: str) -> str:
+        if not os.path.isabs(path):
+            path = os.path.join(os.fspath(self._cwd) if self._cwd is not None else os.getcwd(), path)
+        return os.path.realpath(path)
 
 
 def classify(
