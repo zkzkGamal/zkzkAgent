@@ -1,5 +1,6 @@
 """Made-up command output for the collector tests. No text from a real machine (Phase 3 design §12)."""
 
+from linux_ai.domain.collectors import COLLECTOR_SPECS
 from linux_ai.domain.ran import Ran
 
 
@@ -66,6 +67,22 @@ HEALTHY = {
         ok("# made by NetworkManager\nsearch home.example\nnameserver 192.168.1.1\noptions edns0\n"),
     ),
 }
+
+
+class FakeShell:
+    """Answers with HEALTHY, or with what it is given for a collector or a command, and remembers what ran."""
+
+    def __init__(self, commands=None, **collectors):
+        self.answers = {}
+        for name, rans in {**HEALTHY, **collectors}.items():
+            self.answers.update(zip(COLLECTOR_SPECS[name].commands, rans, strict=True))
+        self.answers.update(commands or {})
+        self.ran = []
+
+    def run(self, argv):
+        self.ran.append(argv)
+        return self.answers[argv]
+
 
 HINT = (
     "Hint: You are currently not seeing messages from other users and the system.\n"

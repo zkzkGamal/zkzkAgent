@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans, inline (Zkaria's rule: no subagents). Every task STOPS twice for Zkaria's OK: before building, and before committing. Every command is shown in the chat before it runs. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Eight read-only collectors that show a machine's state in 1,600 characters, v2's own read-only command rules, and `linux-ai observe` / `linux-ai check`, checked on the dev machine and in a fresh Debian 13 VM.
+**Goal:** Eight read-only collectors that show a machine's state in 2,000 characters, v2's own read-only command rules, and `linux-ai observe` / `linux-ai check`, checked on the dev machine and in a fresh Debian 13 VM.
 
 **Architecture:** The rules and the shortening are pure code in `domain/`. One small hook in `zkzk_shared`'s policy lets v2 check each program's words. `infrastructure/shell.py` is the only code that runs a command. `application/observe.py` puts collectors and commands into blocks that fit the budget.
 
@@ -15,7 +15,7 @@
 - The runtime (`v2/src/linux_ai/`, `shared/src/`) imports only the standard library and `zkzk_shared`; layers point inward (the existing architecture tests).
 - `domain/` does no I/O. Only `infrastructure/shell.py` starts a process.
 - Python ≥3.10 (CI runs 3.10 and 3.13).
-- Numbers: `FIRST_LOOK_CHARS = 1_600`, `STEP_CHARS = 1_000`, time limit 10 seconds, read limit 200,000 bytes.
+- Numbers: `FIRST_LOOK_CHARS = 2_000` (1,600 until Task 8; Zkaria, 2026-12-23), `STEP_CHARS = 1_000`, time limit 10 seconds, read limit 200,000 bytes.
 - Collectors, in this order: `system`, `errors`, `failed_units`, `kernel`, `disk`, `memory`, `processes`, `network`.
 - Commands run with `PATH=/usr/sbin:/usr/bin:/sbin:/bin`, `LC_ALL=C.UTF-8`, `HOME=/nonexistent`, in `/`, input from `/dev/null`, no shell.
 - **v2 never expands wildcards or `~`** (Zkaria, 2026-12-23): what is shown is exactly what runs.
@@ -153,7 +153,7 @@ The programs that read a file's **contents** (`cat`, `head`, `tail`, `wc`, `grep
 
 **Files:** Create `v2/src/linux_ai/domain/shorten.py`; Test `v2/tests/test_shorten.py`.
 
-**Produces:** `FIRST_LOOK_CHARS = 1_600`, `STEP_CHARS = 1_000`; `Kind` (`LOG`, `TABLE`, `EXACT`); `kind_of(argv: tuple[str, ...]) -> Kind`; `safe(text: str) -> str`; `group_repeats(text: str) -> str`; `squeeze(text: str) -> str`; `cut(text: str, limit: int) -> str`; `shares(limit: int, sizes: Sequence[int]) -> tuple[int, ...]`; `shorten(text: str, kind: Kind, limit: int) -> str` (safe, then by kind, then cut).
+**Produces:** `FIRST_LOOK_CHARS = 1_600` (2,000 since Task 9), `STEP_CHARS = 1_000`; `Kind` (`LOG`, `TABLE`, `EXACT`); `kind_of(argv: tuple[str, ...]) -> Kind`; `safe(text: str) -> str`; `group_repeats(text: str) -> str`; `squeeze(text: str) -> str`; `cut(text: str, limit: int) -> str`; `shares(limit: int, sizes: Sequence[int]) -> tuple[int, ...]`; `shorten(text: str, kind: Kind, limit: int) -> str` (safe, then by kind, then cut).
 
 - [ ] **Step 1: Write the failing tests.**
   - `safe`: `"\x1b[31mred"` → `"\\x1b[31mred"`; `"\u202e"` → `"\\u202e"`; newlines and tabs stay; Arabic letters stay.
@@ -231,11 +231,11 @@ The programs that read a file's **contents** (`cat`, `head`, `tail`, `wc`, `grep
 - Blocks: a one-line collector is `name: content`; otherwise `name` on its own line, then the content. A command is `$ <as typed>`, `exit N`, then the output, or the note in place of `exit N`. Blocks are separated by one empty line. The whole text, names included, is never longer than `limit`: blocks get `shares` of it.
 - `main(argv: list[str] | None = None, shell: Shell | None = None) -> int`. `linux-ai observe [NAME ...]` prints the first look, or the named collectors, and writes `(N of LIMIT characters)` to stderr. `linux-ai check COMMAND` prints the tier, the reason and, if read-only, the exact words. It runs nothing.
 
-- [ ] **Step 1: Write the failing tests:** the first look on a fake shell is at most 1,600 characters and names all 8 collectors; one collector with 50,000 characters doesn't push the others out; `command_blocks` shows a note and an exit code; `main(["observe"], shell=fake)` prints it and the size line; `main(["observe", "gpu"])` exits 2; `check "journalctl --vacuum-si=1M"` prints `dangerous` and names the option; `check "df -h"` prints `read_only` and `df -h`; `check` never calls the shell.
+- [ ] **Step 1: Write the failing tests:** the first look on a fake shell is at most 2,000 characters and names all 8 collectors; one collector with 50,000 characters doesn't push the others out; `command_blocks` shows a note and an exit code; `main(["observe"], shell=fake)` prints it and the size line; `main(["observe", "gpu"])` exits 2; `check "journalctl --vacuum-si=1M"` prints `dangerous` and names the option; `check "df -h"` prints `read_only` and `df -h`; `check` never calls the shell.
 - [ ] **Step 2: Run them.** Expected: FAIL, `ModuleNotFoundError: No module named 'linux_ai.application.observe'`.
 - [ ] **Step 3: Implement**, and update the reply format doc.
 - [ ] **Step 4: Run everything.** Expected: 0 failed.
-- [ ] **Step 5: Run on the dev machine.** `cd v2 && PYTHONPATH=src:../shared/src python3 -m linux_ai observe`. Expected: 8 blocks, and a size line of at most 1,600. Only the sizes go into the chat; the text stays in Zkaria's terminal.
+- [ ] **Step 5: Run on the dev machine.** `cd v2 && PYTHONPATH=src:../shared/src python3 -m linux_ai observe`. Expected: 8 blocks, and a size line of at most 2,000. Only the sizes go into the chat; the text stays in Zkaria's terminal.
 - [ ] **Step 6: STOP. Show the diff and the output; wait for OK.**
 - [ ] **Step 7: Commit** `feat(v2): add linux-ai observe and linux-ai check`
 
@@ -247,7 +247,7 @@ The programs that read a file's **contents** (`cat`, `head`, `tail`, `wc`, `grep
 
 **What it does:** It stops if less than 5 GB is free, or if the image is missing; in that case it prints the download commands below. It checks the image against `SHA512SUMS` and creates a throwaway overlay file on top of it. It builds two CD images with `genisoimage`: the cloud-init seed (`meta-data`, `user-data`) and our code (`v2/src`, `shared/src`). It starts `qemu-system-x86_64 -enable-kvm -m 2048 -smp 2 -nographic -nic none` with a 600-second limit.
 
-Inside the VM, cloud-init runs `python3 -m linux_ai observe` twice, as root and as the default user `debian`. It also runs `linux-ai check` on 5 commands, writes the results to the serial console between `=== LINUX-AI VM CHECK START` and `=== LINUX-AI VM CHECK END`, and powers off. The script prints that part, deletes the overlay, and exits 0 only if both runs show 8 collectors within 1,600 characters.
+Inside the VM, cloud-init runs `python3 -m linux_ai observe` twice, as root and as the default user `debian`. It also runs `linux-ai check` on 5 commands, writes the results to the serial console between `=== LINUX-AI VM CHECK START` and `=== LINUX-AI VM CHECK END`, and powers off. The script prints that part, deletes the overlay, and exits 0 only if both runs show 8 collectors within 2,000 characters.
 
 - [ ] **Step 1: Write the script.** Check it with `bash -n scripts/vm-check.sh`, and with `shellcheck` if installed.
 - [ ] **Step 2: Run it without the image.** Expected: it stops and prints the download commands.

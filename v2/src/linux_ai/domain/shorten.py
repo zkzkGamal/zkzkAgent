@@ -13,7 +13,7 @@ from collections.abc import Sequence
 
 from linux_ai.domain.reply import has_hidden
 
-FIRST_LOOK_CHARS = 1_600  # all collectors together, before the model's first turn
+FIRST_LOOK_CHARS = 2_000  # all collectors together, before the model's first turn
 STEP_CHARS = 1_000  # everything one step shows: 1 to 3 commands or collectors
 SMALLEST_CUT = 60  # below this there is no room for the text around the marker
 
@@ -100,10 +100,10 @@ def squeeze(text: str) -> str:
 
 def cut(text: str, limit: int) -> str:
     """At most `limit` characters: the start and the end, with a marker for what is missing."""
-    if limit < SMALLEST_CUT:
-        raise ValueError(f"limit must be at least {SMALLEST_CUT}")
     if len(text) <= limit:
         return text
+    if limit < SMALLEST_CUT:
+        raise ValueError(f"a text can't be cut to less than {SMALLEST_CUT} characters")
     lines = text.split("\n")
     room = limit - len(_marker(len(lines), "line")) - 1  # each kept line also costs its line break
     used = start = 0
@@ -143,11 +143,14 @@ def shares(limit: int, sizes: Sequence[int]) -> tuple[int, ...]:
     return tuple(given)
 
 
-def shorten(text: str, kind: Kind, limit: int) -> str:
-    """`text` made safe to show, shortened by its kind, and at most `limit` characters long."""
+def tidy(text: str, kind: Kind) -> str:
+    """`text` made safe to show and shortened by its kind, but not cut."""
     text = safe(text).rstrip("\n")
     if kind is Kind.LOG:
-        text = group_repeats(text)
-    elif kind is Kind.TABLE:
-        text = squeeze(text)
-    return cut(text, limit)
+        return group_repeats(text)
+    return squeeze(text) if kind is Kind.TABLE else text
+
+
+def shorten(text: str, kind: Kind, limit: int) -> str:
+    """`text` made safe to show, shortened by its kind, and at most `limit` characters long."""
+    return cut(tidy(text, kind), limit)

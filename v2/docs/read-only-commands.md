@@ -4,7 +4,15 @@ Linux AI looks at your system before it suggests a repair. This page lists the c
 
 The model never decides this. A fixed list in the code does, and a command that isn't exactly on the list counts as dangerous.
 
-**What exists today:** the list and its checks are in the code. The part of Linux AI that runs commands is still being built.
+**What exists today:** the list and its checks are in the code, and Linux AI uses them to look at your system. The part that repairs things is still being built.
+
+**Try it yourself.** This shows what Linux AI would say about a command, without running it:
+
+```
+$ linux-ai check "journalctl --vacuum-si=1M"
+dangerous: '--vacuum-si' is not one of journalctl's read-only options.
+It would need your explicit yes.
+```
 
 ## How a command is checked
 

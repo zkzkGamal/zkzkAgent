@@ -20,7 +20,7 @@ from linux_ai.domain.shorten import (
 
 
 def test_limits():
-    assert (FIRST_LOOK_CHARS, STEP_CHARS) == (1_600, 1_000)
+    assert (FIRST_LOOK_CHARS, STEP_CHARS) == (2_000, 1_000)
 
 
 @pytest.mark.parametrize("text, shown", [

@@ -10,7 +10,7 @@ The observe tools are the AI's eyes. They look at the machine, shorten what they
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
-- Eight collectors that show the state of the machine in about 800 tokens together.
+- Eight collectors that show the state of the machine in about 1,000 tokens together.
 - v2's own list of read-only commands, with the exact options each one may use.
 - One safe way to run a read-only command: no shell, a time limit, a size limit.
 - `linux-ai observe`, so a person can see exactly what the model will see.
@@ -69,7 +69,7 @@ Limits are in characters, because the runtime can't count tokens without the mod
 
 | Part | Limit | About |
 |---|---|---|
-| First look, all 8 collectors together | 1,600 characters | 800 tokens, 27 s of reading at 30 tokens/s |
+| First look, all 8 collectors together | 2,000 characters | 1,000 tokens, 33 s of reading at 30 tokens/s |
 | Output of one step (1 to 3 commands or collectors) | 1,000 characters | 500 tokens, 17 s |
 
 **Fair shares.** The parts of a look share its limit. A part that needs less than its share leaves the rest to the others. A healthy collector takes one short line, so the space goes to the collectors that have something to say.
@@ -79,13 +79,15 @@ Limits are in characters, because the runtime can't count tokens without the mod
 | Part of the session | Tokens |
 |---|---|
 | Instructions and the user's report | 350 |
-| First look | 800 |
+| First look | 1,000 |
 | Causes, two probes, fix, verify, final explanation | 1,450 |
-| **A normal repair** | **2,600** |
+| **A normal repair** | **2,800** |
 | One failed fix: rollback, another probe, fix and verify | 870 |
-| **With one retry** | **3,470 of 4,096** |
+| **With one retry** | **3,670 of 4,096** |
 
 What the runtime does when a session is full belongs to the loop (Phase 5).
+
+**Changed on 2026-12-23 (Zkaria):** the first look was 1,600 characters. On the dev machine, with 12 different errors and 92 kernel warnings, that showed only 2 messages of each. 2,000 shows 3. The model can ask for `errors` alone and then sees 8. Phase 5 measures this again on recorded faults.
 
 ## 6. The collectors
 
@@ -257,7 +259,7 @@ One function in `infrastructure/` runs a read-only command. It takes the checked
 
 ## 13. Calls made by Claude (please check)
 
-1. Limits: 1,600 characters for the first look, 1,000 per step, 10 seconds, 200,000 characters read at most.
+1. Limits: 2,000 characters for the first look (1,600 until Task 8), 1,000 per step, 10 seconds, 200,000 characters read at most.
 2. Grouping only for logs and space removal only for tables, so settings files stay exact.
 3. A collector leaves out `exit 0`. Only a failure shows an exit code.
 4. The thresholds: 80% for disks; 4 processes by CPU and 3 by memory.

@@ -2,7 +2,7 @@
 
 Linux AI's model answers every turn with **one JSON object and nothing else**. The object names one step, says why, and gives the action. This page describes that format for anyone who reads or writes replies: people building the training data, fine-tuning the model, or contributing code.
 
-**What exists today:** the format, the JSON schema and the two checks are in the code. The runtime that runs the commands and takes snapshots is built in later phases; this page describes what it will do.
+**What exists today:** the format, the JSON schema, the two checks and the collectors are in the code. The runtime that asks the model, runs fixes and takes snapshots is built in later phases; this page describes what it will do.
 
 ## The steps
 
@@ -100,24 +100,98 @@ A collector is a fixed look at one part of the system. It takes no arguments. Fo
 | `processes` | the processes using the most CPU and memory |
 | `network` | addresses, routes and DNS |
 
-Phase 3 decides the exact commands behind each one.
+These commands are behind them. All of them only read, and none of them uses the network.
+
+| Name | Commands | What is kept |
+|---|---|---|
+| `system` | `cat /etc/os-release`<br>`uname -sr`<br>`uptime -p`<br>`timedatectl show -p Timezone -p NTPSynchronized -p TimeUSec`<br>`dpkg --audit` | The name line of the first, and all of the others. `dpkg` only where it is installed |
+| `errors` | `journalctl -b -p err -n 500 -o short --no-hostname --no-pager _TRANSPORT=audit _TRANSPORT=driver _TRANSPORT=syslog _TRANSPORT=journal _TRANSPORT=stdout` | All lines. The kernel is left out, because it has its own collector |
+| `failed_units` | `systemctl list-units --state=failed,auto-restart --plain --no-legend --no-pager` | All rows. `auto-restart` is a service that crashes again and again |
+| `kernel` | `journalctl -k -b -p warning -n 500 -o short --no-hostname --no-pager` | All lines |
+| `disk` | `df -hl -x squashfs -x efivarfs`<br>`df -il -x squashfs -x efivarfs`<br>`findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS` | The row of `/`, filesystems that are 80% full or more, and disks mounted read-only |
+| `memory` | `free -m` | All lines |
+| `processes` | `top -b -n 2 -d 1 -w 200` | From the second measurement: the load, the 4 programs using the most CPU and the 3 using the most memory |
+| `network` | `ip -brief address`<br>`ip route show default`<br>`cat /etc/resolv.conf` | Real interfaces, the default route, and the DNS servers |
+
+A healthy part takes one short line, such as `errors: none`. Something that could not be seen is always named, such as `free: not installed`, so it never looks healthy.
+
+To see what the model would see on your machine, run `linux-ai observe`, or `linux-ai observe disk errors` for some parts only. Without installing anything, from the `v2` folder:
+
+```bash
+PYTHONPATH=src:../shared/src python3 -m linux_ai observe
+```
 
 ## What the model gets back
 
-After a step runs, the runtime sends one message with a block for each command: the command, its exit code, and its output. Long output is cut, with a marker.
+Before its first turn, the model gets the **first look**: a block for every collector. This one is from a healthy, made-up machine:
+
+```first look
+system
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+Linux 6.12.48+deb13-amd64
+up 3 hours, 12 minutes
+Timezone=Africa/Cairo
+NTPSynchronized=yes
+TimeUSec=Thu 2026-12-17 10:00:00 EET
+
+errors: none
+
+failed_units: none
+
+kernel: none
+
+disk
+Filesystem Size Used Avail Use% Mounted on
+/dev/vda1 20G 4.2G 15G 23% /
+(2 more filesystems, all below 80%)
+
+memory
+total used free shared buff/cache available
+Mem: 7941 1200 5100 12 1641 6500
+Swap: 2047 0 2047
+
+processes
+top - 10:00:01 up 3:12, 1 user, load average: 0.10, 0.08, 0.05
+PID USER %CPU %MEM COMMAND
+900 sara 1.0 2.5 firefox-esr
+700 root 0.0 1.1 Xorg
+1 root 0.0 0.2 systemd
+
+network
+enp1s0 UP 192.168.1.20/24 fe80::1/64
+default via 192.168.1.1 dev enp1s0 proto dhcp metric 100
+search home.example
+nameserver 192.168.1.1
+```
+
+After a step runs, the runtime sends one message with a block for each command: the command, its exit code, and its output. An empty line separates the blocks.
 
 ```
 $ nginx -t
 exit 1
 nginx: [emerg] unexpected "}" in /etc/nginx/sites-enabled/app:13
-… (output cut at N characters)
+
+$ journalctl -u app
+exit 0
+Dec 17 10:22:10 app[922]: retry 22 (31 times, last 10:52:10)
 ```
 
-- A collector's block starts with its name instead of `$ command`.
+- A command that did not finish has the reason in place of its exit code: `not installed`, `could not be started`, `no answer after 10 seconds` or `stopped after 200,000 bytes`.
 - After `ask`, the model gets the user's answer.
 - If the user refuses a command, the model gets `The user declined: <cmd>`.
 
-Phase 3 sets N, the output limit.
+Text costs time: we estimate that a weak CPU reads about 60 characters a second. So output is shortened, in this order:
+
+1. **Made safe to show.** Control and hidden characters become visible escapes such as `\x1b`.
+2. **Shortened by kind.** In logs, lines that differ only in their numbers become one line with a count. In tables, the spaces that align the columns go. Files such as settings stay exactly as they are.
+3. **Cut to the limit.** The start and the end stay, with a marker between them: `… (cut 120 lines here)`.
+
+| What | Limit |
+|---|---|
+| The first look, all collectors together | 2,000 characters |
+| Everything one step shows | 1,000 characters |
+
+The blocks share the limit: what a short block doesn't need goes to the long ones. If something important was cut, the model can ask for one collector alone, or use a more exact command.
 
 ## How a reply is checked
 
@@ -155,6 +229,9 @@ Keep three things in mind:
 | [`reply.py`](../src/linux_ai/domain/reply.py) | the steps, the limits, the collector names and `parse_reply` |
 | [`reply_schema.py`](../src/linux_ai/domain/reply_schema.py) | `REPLY_SCHEMA` |
 | [`tiers.py`](../src/linux_ai/domain/tiers.py) | `check_tiers` |
+| [`collectors.py`](../src/linux_ai/domain/collectors.py) | the commands of each collector, and which lines are kept |
+| [`shorten.py`](../src/linux_ai/domain/shorten.py) | the limits, and how text is shortened |
+| [`observe.py`](../src/linux_ai/application/observe.py) | the blocks the model gets |
 | [`test_tool_schema_doc.py`](../tests/test_tool_schema_doc.py) | runs every example on this page through both checks |
 
-The reasons behind these choices are in the [Phase 1 design](../../plan/2026-12-07-phase-1-tool-schema-design.md).
+Which commands count as read-only is listed in [read-only-commands.md](read-only-commands.md). The reasons behind these choices are in the [Phase 1 design](../../plan/2026-12-07-phase-1-tool-schema-design.md) and the [Phase 3 design](../../plan/2026-12-17-phase-3-observe-tools-design.md).
