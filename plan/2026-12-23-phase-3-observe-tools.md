@@ -243,11 +243,11 @@ The programs that read a file's **contents** (`cat`, `head`, `tail`, `wc`, `grep
 
 ### Task 10: The VM check
 
-**Files:** Create `scripts/vm-check.sh`.
+**Files:** Create `scripts/vm-check.sh`, `scripts/vm-check-inside.py`.
 
-**What it does:** It stops if less than 5 GB is free, or if the image is missing; in that case it prints the download commands below. It checks the image against `SHA512SUMS` and creates a throwaway overlay file on top of it. It builds two CD images with `genisoimage`: the cloud-init seed (`meta-data`, `user-data`) and our code (`v2/src`, `shared/src`). It starts `qemu-system-x86_64 -enable-kvm -m 2048 -smp 2 -nographic -nic none` with a 600-second limit.
+**What it does:** It stops if less than 5 GB is free, or if the image is missing; in that case it prints the download commands below. It checks the image against `SHA512SUMS` and creates a throwaway overlay file on top of it. It builds two CD images with `genisoimage`: the cloud-init seed (`meta-data`, `user-data`) and our code (`v2/src`, `shared/src`). It starts `qemu-system-x86_64 -enable-kvm -m 2048 -smp 2` without a window, with a closed-off network card (`-nic user,restrict=on`) and a 600-second limit.
 
-Inside the VM, cloud-init runs `python3 -m linux_ai observe` twice, as root and as the default user `debian`. It also runs `linux-ai check` on 5 commands, writes the results to the serial console between `=== LINUX-AI VM CHECK START` and `=== LINUX-AI VM CHECK END`, and powers off. The script prints that part, deletes the overlay, and exits 0 only if both runs show 8 collectors within 2,000 characters.
+Inside the VM, cloud-init runs `python3 -m linux_ai observe` three times: as root, as the default user `debian`, and as a plain user without the group `adm`. It also runs `linux-ai check` on 5 commands, writes the results to the serial console between `=== LINUX-AI VM CHECK START` and `=== LINUX-AI VM CHECK END`, and powers off. The script prints that part, deletes the overlay, and exits 0 only if every run shows 8 collectors within 2,000 characters.
 
 - [ ] **Step 1: Write the script.** Check it with `bash -n scripts/vm-check.sh`, and with `shellcheck` if installed.
 - [ ] **Step 2: Run it without the image.** Expected: it stops and prints the download commands.

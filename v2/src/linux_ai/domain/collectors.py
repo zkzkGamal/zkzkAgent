@@ -99,7 +99,8 @@ def _journal(rans: tuple[Ran, ...]) -> str:
 
 # --- disk ---
 
-_ALWAYS_READ_ONLY = frozenset({"squashfs", "erofs", "iso9660", "udf"})
+# CDs, snaps and other images: always read-only and always 100% full, and neither is a problem
+_IMAGES = ("squashfs", "erofs", "iso9660", "udf")
 
 
 def _disk(rans: tuple[Ran, ...]) -> str:
@@ -137,7 +138,7 @@ def _read_only(ran: Ran) -> list[str]:
         if len(cells) != 4:
             continue
         target, source, kind, options = cells
-        if source.startswith("/dev/") and "ro" in options.split(",") and kind not in _ALWAYS_READ_ONLY:
+        if source.startswith("/dev/") and "ro" in options.split(",") and kind not in _IMAGES:
             found.append(f"read-only: {target} {source} {kind}")
     return found
 
@@ -211,6 +212,7 @@ def _command(text: str) -> tuple[str, ...]:
     return tuple(text.split())
 
 
+_REAL_DISKS = " ".join(f"-x {kind}" for kind in (*_IMAGES, "efivarfs"))
 _SPECS = (
     Collector("system", kind=Kind.EXACT, show=_system, commands=(
         _command("cat /etc/os-release"), _command("uname -sr"), _command("uptime -p"),
@@ -232,7 +234,7 @@ _SPECS = (
         _command("journalctl -k -b -p warning -n 500 -o short --no-hostname --no-pager"),
     )),
     Collector("disk", kind=Kind.TABLE, show=_disk, commands=(
-        _command("df -hl -x squashfs -x efivarfs"), _command("df -il -x squashfs -x efivarfs"),
+        _command(f"df -hl {_REAL_DISKS}"), _command(f"df -il {_REAL_DISKS}"),
         _command("findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS"),
     )),
     Collector("memory", kind=Kind.TABLE, show=lambda rans: _text(_whole("free", rans[0])), commands=(

@@ -177,6 +177,13 @@ def test_disks_mounted_read_only():
     assert lines[-2:] == ["read-only: / /dev/vda1 ext4", "read-only: /data /dev/vdb1 ext4"]
 
 
+def test_images_never_look_like_full_disks():
+    # a CD, a snap or another image is always 100% full, and that is no problem
+    for command in COLLECTOR_SPECS["disk"].commands[:2]:
+        left_out = {kind for option, kind in zip(command, command[1:]) if option == "-x"}
+        assert left_out == {"squashfs", "erofs", "iso9660", "udf", "efivarfs"}
+
+
 def test_disk_with_one_mount_that_cannot_be_read():
     space = Ran(1, "df: /mnt/nas: Stale file handle\n" + HEALTHY["disk"][0].output)
     lines = show("disk", space, *HEALTHY["disk"][1:]).splitlines()

@@ -48,7 +48,7 @@ def _lsof(words: tuple[str, ...], paths: Paths, program: str) -> None:
     while waiting:
         word = waiting.pop()
         if word in _LSOF_VALUED:
-            if not waiting or waiting.pop().startswith("-"):
+            if not waiting or waiting.pop().startswith(("-", "+")):
                 raise Refused(f"{word} needs a value.")
         elif word.startswith(("-", "+")):
             if not _LSOF_WORD.fullmatch(word):

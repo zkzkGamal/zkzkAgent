@@ -240,9 +240,10 @@ One function in `infrastructure/` runs a read-only command. It takes the checked
 
 - **Image:** Debian's own `debian-13-generic-amd64.qcow2`, 417 MB, kept in `~/.cache/linux-ai/`, checked against Debian's `SHA512SUMS`. The `generic` image has the standard kernel that Phase 4 needs.
 - **Reset:** the image is never written to. Changes go into a small separate file, which is deleted at the end.
-- **No network** inside the VM, and no shared folder: our code goes in on a read-only CD image.
+- **No way out:** the VM has a closed-off network card. It gets an address but can reach neither the host nor the internet. (Without any card, Debian waits 2 minutes for one.) There is no shared folder: our code goes in on a read-only CD image.
 - **Space:** the dev machine has 17 GB free. The script stops if less than 5 GB is free.
-- It doesn't run in CI.
+- It doesn't run in CI. A run takes about 20 seconds.
+- **Looking must change nothing:** after the runs, no file in the system folders may be newer than before.
 
 ## 12. Testing
 

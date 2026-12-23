@@ -127,7 +127,7 @@ FILE_RULES: dict[str, Rule] = {
         long_optional=names("--time"),
     )),
     "namei": FileRule(options=Options(
-        short="lvmnoxZ", long=names("--long --vertical --modes --nosymlinks --owners --mountpoints --context"),
+        short="lvmnoxZ", long=names("--long --vertical --modes --owners --mountpoints --context"),
     )),
     "readlink": FileRule(options=Options(
         short="femnqsvz",

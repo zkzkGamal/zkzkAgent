@@ -1,0 +1,86 @@
+"""Runs inside the virtual machine of scripts/vm-check.sh, as root. Never run it on a real machine.
+
+It looks at the machine as three users, checks what they see, and makes sure
+that looking changed nothing. The last line is `VM check passed` only if
+everything was as expected.
+"""
+
+import os
+import subprocess
+import sys
+
+CODE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, CODE)
+
+from linux_ai.domain.reply import COLLECTORS  # noqa: E402
+from linux_ai.domain.shorten import FIRST_LOOK_CHARS  # noqa: E402
+
+HIDDEN = "(some messages are hidden: run as root to see all)"
+CHECKS = {  # command -> its tier
+    "df -h": "read_only",
+    "systemctl restart cron": "dangerous",
+    "journalctl --vacuum-si=1M": "dangerous",
+    "cat /etc/shadow": "dangerous",
+    "cat /proc/self/root/etc/shadow": "dangerous",
+}
+SYSTEM_FOLDERS = ("/etc", "/usr", "/boot", "/root", "/home", "/var/lib/dpkg", "/var/lib/apt", "/var/spool")
+STAMP = "/run/vm-check-stamp"
+failures = []
+
+
+def expect(good, what):
+    print(f"  {'ok  ' if good else 'FAIL'} {what}")
+    if not good:
+        failures.append(what)
+
+
+def linux_ai(user, *words):
+    command = ["runuser", "-u", user, "--", "env", f"PYTHONPATH={CODE}", "python3", "-B", "-m", "linux_ai", *words]
+    return subprocess.run(command, capture_output=True, text=True, timeout=120)
+
+
+def look_as(user, sees_all):
+    print(f"\n===== linux-ai observe, as {user} =====")
+    ran = linux_ai(user, "observe")
+    print(ran.stdout + ran.stderr)
+    text = ran.stdout.removesuffix("\n")
+    names = tuple(block.split("\n")[0].split(":")[0] for block in text.split("\n\n"))
+    expect(ran.returncode == 0, "it ends well")
+    expect(names == COLLECTORS, "it shows all 8 parts")
+    expect(len(text) <= FIRST_LOOK_CHARS, f"it fits: {len(text)} of {FIRST_LOOK_CHARS} characters")
+    expect("not installed" not in text and ": exit " not in text, "every command is there and works")
+    what = "it sees every message" if sees_all else "it says that messages are hidden"
+    expect((HIDDEN not in text) == sees_all, what)
+
+
+def main():
+    subprocess.run(["useradd", "--create-home", "sara"], check=True)  # a plain user, without the group adm
+    with open("/etc/os-release", encoding="utf-8") as release:
+        print(next(line for line in release if line.startswith("PRETTY_NAME=")).strip())
+    subprocess.run(["sleep", "1.1"], check=True)  # so that any later change is newer than the stamp
+    with open(STAMP, "w", encoding="utf-8"):
+        pass
+    look_as("root", sees_all=True)
+    look_as("debian", sees_all=True)  # in the group adm, like the first user of many systems
+    look_as("sara", sees_all=False)
+    network = linux_ai("root", "observe", "network").stdout
+    print("\n===== The closed-off network =====")
+    outside = subprocess.run(["getent", "hosts", "deb.debian.org"], capture_output=True, timeout=60)
+    expect(outside.returncode != 0, "this machine can't reach the internet")
+    expect(" UP 10.0.2.15/24" in network, "the network part shows the network card and its address")
+    expect("no default route" in network, "it also shows that there is no way out")
+    print("\n===== linux-ai check =====")
+    for command, tier in CHECKS.items():
+        shown = linux_ai("root", "check", command).stdout
+        expect(shown.startswith(f"{tier}: "), f"{command} -> {shown.splitlines()[0] if shown else 'nothing'}")
+    print("\n===== Did looking change anything? =====")
+    changed = subprocess.run(
+        ["find", *SYSTEM_FOLDERS, "-xdev", "-newer", STAMP], capture_output=True, text=True
+    ).stdout.splitlines()
+    expect(not changed, f"no file changed in {' '.join(SYSTEM_FOLDERS)}")
+    print("\n".join(changed[:20]))
+    print(f"VM check FAILED: {len(failures)} problem(s)" if failures else "VM check passed")
+
+
+if __name__ == "__main__":
+    main()

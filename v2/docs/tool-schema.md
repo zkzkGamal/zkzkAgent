@@ -108,7 +108,7 @@ These commands are behind them. All of them only read, and none of them uses the
 | `errors` | `journalctl -b -p err -n 500 -o short --no-hostname --no-pager _TRANSPORT=audit _TRANSPORT=driver _TRANSPORT=syslog _TRANSPORT=journal _TRANSPORT=stdout` | All lines. The kernel is left out, because it has its own collector |
 | `failed_units` | `systemctl list-units --state=failed,auto-restart --plain --no-legend --no-pager` | All rows. `auto-restart` is a service that crashes again and again |
 | `kernel` | `journalctl -k -b -p warning -n 500 -o short --no-hostname --no-pager` | All lines |
-| `disk` | `df -hl -x squashfs -x efivarfs`<br>`df -il -x squashfs -x efivarfs`<br>`findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS` | The row of `/`, filesystems that are 80% full or more, and disks mounted read-only |
+| `disk` | `df -hl -x squashfs -x erofs -x iso9660 -x udf -x efivarfs`<br>`df -il -x squashfs -x erofs -x iso9660 -x udf -x efivarfs`<br>`findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS` | The row of `/`, filesystems that are 80% full or more, and disks mounted read-only. CDs and other images are left out: they are always full |
 | `memory` | `free -m` | All lines |
 | `processes` | `top -b -n 2 -d 1 -w 200` | From the second measurement: the load, the 4 programs using the most CPU and the 3 using the most memory |
 | `network` | `ip -brief address`<br>`ip route show default`<br>`cat /etc/resolv.conf` | Real interfaces, the default route, and the DNS servers |

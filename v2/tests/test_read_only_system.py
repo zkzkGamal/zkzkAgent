@@ -64,7 +64,7 @@ REFUSED = [
     "timedatectl set-time 10:00", "timedatectl set-ntp false", "timedatectl --monitor show",
     "lspci -xxx", "lspci -q", "lsusb -D /dev/bus/usb/001/001", "modinfo /tmp/evil.ko", "id -u -- sara",
     # disks, processes and memory
-    "swapon", "swapon /swapfile", "swapon -a", "swapon --show -a", "findmnt --poll", "df --sync", "lsof -r 1",
+    "swapon", "swapon /swapfile", "swapon -a", "swapon --show -a", "findmnt --poll", "df --sync", "lsof -r 1", "lsof -d +L1",
     "free -s 1", "lvs --config x", "top", "top -n 1", "pgrep -F /tmp/pid",
     # ps can print every program's environment, which can hold passwords
     "ps e", "ps auxe", "ps -auxe", "ps aux e", "ps aux -e", "ps -ef aux", "ps -e -u x", "ps -eo pid,environ",

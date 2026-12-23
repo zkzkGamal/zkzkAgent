@@ -46,6 +46,7 @@ REFUSED = [
     "find . -fprint out",
     "grep -f /tmp/patterns /etc/fstab",
     "ls --colo=never /",
+    "namei --nosymlinks /srv/a",  # in Debian 13's manual, but the program doesn't know it; -n works
     "du --files0-from=list",
     "wc --files0-from=list",
     "cat -- /etc/fstab",
