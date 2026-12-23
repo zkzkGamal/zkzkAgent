@@ -33,6 +33,7 @@ HEALTHY = {
             "/dev/vda15           0      0       0     - /boot/efi\n"
         ),
         ok("/ /dev/vda1 ext4 rw,relatime\n/run tmpfs tmpfs rw,nosuid\n/proc proc proc rw\n"),
+        Ran(1, ""),  # grep found no error counter above 0
     ),
     "memory": (
         ok(

@@ -81,12 +81,14 @@ def _broken_packages(audit: Ran) -> list[str]:
 # --- errors and kernel ---
 
 _HIDDEN = "(some messages are hidden: run as root to see all)"
+# journalctl's own two messages about it. A program's message starts with a date, so it can't look like them.
+_NOT_ALLOWED = ("Hint: ", "No journal files were opened due to insufficient permissions.")
 
 
 def _journal(rans: tuple[Ran, ...]) -> str:
     ran = rans[0]
     lines = _lines(ran)
-    hidden = [at for at, line in enumerate(lines) if line.startswith("Hint:") or "insufficient permissions" in line]
+    hidden = [at for at, line in enumerate(lines) if line.startswith(_NOT_ALLOWED)]
     explained = set(hidden)
     for at in hidden:  # the hint goes on in the indented lines after it
         while at + 1 < len(lines) and lines[at + 1].startswith("      "):
@@ -104,8 +106,11 @@ _IMAGES = ("squashfs", "erofs", "iso9660", "udf")
 
 
 def _disk(rans: tuple[Ran, ...]) -> str:
-    space, inodes, mounts = rans
-    return _text(_filling_up(space, always_root=True) + _filling_up(inodes, always_root=False) + _read_only(mounts))
+    space, inodes, mounts, counters = rans
+    return _text(
+        _filling_up(space, always_root=True) + _filling_up(inodes, always_root=False) + _read_only(mounts)
+        + _ext4_errors(counters)
+    )
 
 
 def _filling_up(ran: Ran, always_root: bool) -> list[str]:
@@ -141,6 +146,14 @@ def _read_only(ran: Ran) -> list[str]:
         if source.startswith("/dev/") and "ro" in options.split(",") and kind not in _IMAGES:
             found.append(f"read-only: {target} {source} {kind}")
     return found
+
+
+def _ext4_errors(ran: Ran) -> list[str]:
+    """ext4 counts its errors until fsck repairs the disk. After one it may stop all writing, and since
+    Linux 6.12 the mount options still say `rw` then. grep finds nothing on a healthy machine (exit 1),
+    and no folder on one without ext4 (exit 2)."""
+    found = _problem("grep", ran) if ran.note is not None else []
+    return found + [re.sub(r"^/sys/fs/ext4/([^/]+)/errors_count:", r"ext4 errors: \1 ", line) for line in _lines(ran)]
 
 
 # --- processes ---
@@ -236,6 +249,7 @@ _SPECS = (
     Collector("disk", kind=Kind.TABLE, show=_disk, commands=(
         _command(f"df -hl {_REAL_DISKS}"), _command(f"df -il {_REAL_DISKS}"),
         _command("findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS"),
+        _command("grep -rs [1-9] /sys/fs/ext4 --include=errors_count"),
     )),
     Collector("memory", kind=Kind.TABLE, show=lambda rans: _text(_whole("free", rans[0])), commands=(
         _command("free -m"),

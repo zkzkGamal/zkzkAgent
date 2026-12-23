@@ -63,7 +63,7 @@ class Verdict:
 
 
 class Paths(Protocol):
-    """How ~ and globs are expanded: the one part of classifying that reads the disk."""
+    """How ~, globs, links and folders are looked up: the one part of classifying that reads the disk."""
 
     def home(self, word: str) -> str:
         """`word` starts with ~: return it expanded, like os.path.expanduser."""
@@ -73,6 +73,9 @@ class Paths(Protocol):
 
     def real(self, path: str) -> str:
         """`path` with every link followed, made absolute, like os.path.realpath."""
+
+    def below(self, folder: str, most: int) -> tuple[str, ...] | None:
+        """Every path below `folder`, and where each link leads; None if there are more than `most`."""
 
 
 # Gets a read-only program's words (without the program) and returns why they are

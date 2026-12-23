@@ -59,3 +59,36 @@ def test_local_paths_real_follows_links(tmp_path):
     assert paths.real("link") == target  # relative: from cwd, not from the process's folder
     assert paths.real(str(tmp_path / "link")) == target
     assert paths.real(str(tmp_path / "sub" / ".." / "target")) == target
+
+
+def test_local_paths_real_follows_links_as_the_command_will(tmp_path, monkeypatch):
+    # /proc/self/cwd is the folder of whoever asks, and the command runs in `cwd`, not where the user is
+    from zkzk_shared.infrastructure.command_gate import LocalPaths
+
+    (tmp_path / "here").mkdir()
+    (tmp_path / "link").symlink_to("/proc/self/cwd/etc/hostname")
+    monkeypatch.chdir(tmp_path / "here")
+    paths = LocalPaths(cwd="/")
+    for path in ("/proc/self/cwd/etc/hostname", "/proc/thread-self/cwd/etc/hostname", str(tmp_path / "link")):
+        assert paths.real(path) == os.path.realpath("/etc/hostname")
+    assert os.getcwd() == str((tmp_path / "here").resolve())  # and the program stays where it was
+    assert LocalPaths().real("/proc/self/cwd/x") == str((tmp_path / "here").resolve() / "x")
+
+
+def test_local_paths_below(tmp_path):
+    from zkzk_shared.infrastructure.command_gate import LocalPaths
+
+    folder = tmp_path.resolve() / "app"
+    (folder / "sub").mkdir(parents=True)
+    (folder / "sub" / "site.key").write_text("made up")
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "outside" / "file").write_text("x")
+    (folder / "link").symlink_to(tmp_path / "outside")
+    paths = LocalPaths()
+    assert sorted(paths.below(str(folder), 10)) == sorted([
+        f"{folder}/link", f"{tmp_path.resolve()}/outside",  # a link, and where it leads, but not what is in there
+        f"{folder}/sub", f"{folder}/sub/site.key",
+    ])
+    assert paths.below(str(folder), 2) is None  # more than the caller wants to look at
+    assert paths.below(str(folder / "sub" / "site.key"), 10) == ()  # a file has nothing below it
+    assert paths.below(str(tmp_path / "missing"), 10) == ()

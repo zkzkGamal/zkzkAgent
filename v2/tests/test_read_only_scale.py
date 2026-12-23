@@ -47,7 +47,8 @@ FORMS = {
 
 
 def listed(word, following, options):
-    """Written again from the manual's description of getopt, so it doesn't share a mistake with the rules.
+    """Written again from the manual's description of getopt, so it doesn't share a mistake with `read_options`.
+    It does share the tables: an option listed wrongly must be found by the commands in the other tests.
 
     `following` is the next word, which an option takes as its value if none is joined to it.
     """
@@ -60,6 +61,8 @@ def listed(word, following, options):
     for at, letter in enumerate(word):
         if at == 0:
             continue
+        if letter in options.short_optional:
+            return True  # the rest of the word is its value
         if letter in options.short_valued:
             return at < len(word) - 1 or can_follow
         if "-" + letter in options.maybe_number and re.fullmatch(r"[-+]?[0-9]+", word[at + 1:]):

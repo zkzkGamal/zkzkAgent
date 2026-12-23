@@ -22,7 +22,15 @@ CHECKS = {  # command -> its tier
     "journalctl --vacuum-si=1M": "dangerous",
     "cat /etc/shadow": "dangerous",
     "cat /proc/self/root/etc/shadow": "dangerous",
+    # Found by the final review of Phase 3. Tried here as root, the first two really removed a package and
+    # set the clock, and the third showed the password file.
+    "apt-get remove -y -s 0 nano": "dangerous",
+    "date -Id 010100002030": "dangerous",
+    "cat /proc/self/cwd/etc/shadow": "dangerous",
+    "resolvectl status": "dangerous",
+    "timedatectl timesync-status": "dangerous",
 }
+STARTED_BY_A_QUESTION = ("systemd-resolved", "systemd-timesyncd")
 SYSTEM_FOLDERS = ("/etc", "/usr", "/boot", "/root", "/home", "/var/lib/dpkg", "/var/lib/apt", "/var/spool")
 STAMP = "/run/vm-check-stamp"
 failures = []
@@ -36,7 +44,8 @@ def expect(good, what):
 
 def linux_ai(user, *words):
     command = ["runuser", "-u", user, "--", "env", f"PYTHONPATH={CODE}", "python3", "-B", "-m", "linux_ai", *words]
-    return subprocess.run(command, capture_output=True, text=True, timeout=120)
+    # started in /var: where the user is must not matter
+    return subprocess.run(command, capture_output=True, text=True, timeout=120, cwd="/var")
 
 
 def look_as(user, sees_all):
@@ -79,6 +88,28 @@ def main():
     ).stdout.splitlines()
     expect(not changed, f"no file changed in {' '.join(SYSTEM_FOLDERS)}")
     print("\n".join(changed[:20]))
+    print("\n===== Does looking start a stopped service? =====")
+    for service in STARTED_BY_A_QUESTION:
+        subprocess.run(["systemctl", "stop", service], check=True)
+    linux_ai("root", "observe")
+    for service in STARTED_BY_A_QUESTION:
+        state = subprocess.run(["systemctl", "is-active", service], capture_output=True, text=True).stdout.strip()
+        expect(state == "inactive", f"{service} is still stopped: {state}")
+    print("\n===== A disk error =====")
+    os.mkdir("/run/broken")
+    for command in (
+        "truncate -s 64M /run/broken.img", "mkfs.ext4 -q /run/broken.img",
+        "mount -o loop,errors=remount-ro /run/broken.img /run/broken",
+    ):
+        subprocess.run(command.split(), check=True)
+    expect("ext4 errors" not in linux_ai("sara", "observe", "disk").stdout, "a healthy disk has no errors")
+    device = os.path.basename(
+        subprocess.run(["findmnt", "-no", "SOURCE", "/run/broken"], capture_output=True, text=True).stdout.strip()
+    )
+    with open(f"/sys/fs/ext4/{device}/trigger_fs_error", "w", encoding="utf-8") as trigger:
+        trigger.write("made up")
+    disk = linux_ai("sara", "observe", "disk").stdout
+    expect(f"ext4 errors: {device} 1" in disk, "a plain user sees the error in the disk part")
     print(f"VM check FAILED: {len(failures)} problem(s)" if failures else "VM check passed")
 
 

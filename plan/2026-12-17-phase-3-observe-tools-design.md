@@ -99,7 +99,7 @@ Every command below ran on the dev machine. The Debian 13 run is in §11.
 | `errors` | `journalctl -b -p err -n 500 -o short --no-hostname --no-pager` | Everything except kernel lines, which `kernel` shows. Repeats grouped. |
 | `failed_units` | `systemctl list-units --state=failed,auto-restart --plain --no-legend --no-pager` | All rows. `auto-restart` catches a service that crashes again and again, which `--failed` misses. |
 | `kernel` | `journalctl -k -b -p warning -n 500 -o short --no-hostname --no-pager` | Repeats grouped. |
-| `disk` | `df -hl`, `df -il`, `findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS` | The row for `/`; filesystems at 80% or more, in space or inodes; disks mounted read-only; a count of the others. Image filesystems that are always full (`squashfs`, `efivarfs`) are left out. |
+| `disk` | `df -hl`, `df -il`, `findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS`, `grep -rs [1-9] /sys/fs/ext4 --include=errors_count` | The row for `/`; filesystems at 80% or more, in space or inodes; disks mounted read-only; disks where ext4 counted errors, because since Linux 6.12 the mount options no longer show that ext4 stopped writing (final review); a count of the others. Image filesystems that are always full (`squashfs`, `efivarfs`) are left out. |
 | `memory` | `free -m` | All 3 lines. |
 | `processes` | `top -b -n 2 -d 1 -w 200` | From the second measurement: the line with the load, the 4 processes using the most CPU and the 3 using the most memory. The first measurement is an average since the start, which hides a program that went wrong an hour ago. |
 | `network` | `ip -brief address`, `ip route show default`, `cat /etc/resolv.conf` | Real interfaces (without `lo`, containers and virtual bridges) and a count of the others; the default route or `no default route`; the DNS server lines, or the error if the file is missing. |
@@ -175,7 +175,7 @@ Each one helps with at least one of the 100 fault types. The exact options are w
 | This system | `uname` `hostname` `date` `timedatectl` `id` `groups` `whoami` `sysctl` `lsmod` `modinfo` `lspci` `lsusb` | `hostname` takes no name; `date` takes only a `+format`; `sysctl` takes no `=`. |
 | Users and login | `getent` `chage` `passwd` `visudo` `crontab` `sshd` | Only `chage -l`, `passwd -S`, `visudo -c`, `crontab -l`, `sshd -t` and `sshd -T`. `getent` not for `shadow`. |
 | Packages | `dpkg` `dpkg-query` `apt-cache` `apt-mark` `apt-get` | `apt-get` only as a rehearsal (`-s`); `apt-mark` only `showhold`. |
-| Network | `ip` `ss` `ping` `curl` `resolvectl` `nmcli` `nft` `iptables` `ufw` | §8.4. Only the forms that show something; no `ss -K` or `-D`; no `nmcli --show-secrets`. |
+| Network | `ip` `ss` `ping` `curl` `nmcli` `nft` `iptables` `ufw` | §8.4. Only the forms that show something; no `resolvectl`, which starts a stopped systemd-resolved (final review); no `ss -K` or `-D`; no `nmcli --show-secrets`. |
 | Desktop hardware | `rfkill` `iw` `wpctl` `pactl` `aplay` | Only listing. |
 | Web servers | `nginx` `apache2ctl` `openssl` | `nginx -t` and `-T` without another config file; `apache2ctl` only its tests; `openssl x509` without `-out`. |
 
@@ -185,10 +185,11 @@ Each one helps with at least one of the 100 fault types. The exact options are w
 
 Two kinds of files can't be read as a probe. Their names, owners and permissions can still be listed.
 
-- **Secret places:** password files (`/etc/shadow`, `/etc/gshadow` and their copies); private keys (SSH, TLS, WireGuard, GnuPG); saved Wi-Fi passwords; browser profiles, key rings and password stores; login files such as `~/.netrc` and `~/.aws`; shell history; `/proc/*/environ`. The full list is in the code, with a test for each line.
-- **Device files and memory:** everything in `/dev` except `/dev/null`, plus `/proc/kcore` and `/proc/kmsg`. Opening some of these can hang, or even restart the machine (`/dev/watchdog`).
+- **Secret places:** password files (`/etc/shadow`, `/etc/gshadow` and their copies); private keys (SSH, TLS, WireGuard, GnuPG); saved Wi-Fi passwords; browser profiles, key rings and password stores; login files such as `~/.netrc` and `~/.aws`; shell history; `/proc/*/environ`; swap files and crash files. They count at any depth, so a Timeshift copy of `/etc/shadow` is secret too. The full list is in the code, with a test for each line.
+- **Device files and memory:** everything in `/dev` except `/dev/null`, plus `/proc/kcore`, `/proc/kmsg`, the registers of PCI cards, and the kernel's test files in `/sys`. Opening some of these can hang, or even restart the machine (`/dev/watchdog`).
+- **Paths through a running program**, such as `/proc/123/fd/3` and `/proc/self/cwd`: reading can take data away from the program, or the name means another file for the check than for the command.
 
-The path is checked **after** `~`, wildcards and links are followed, so `/etc/sha*`, a link in `/tmp` and `/proc/self/root/etc/shadow` are caught too. A recursive `grep` is refused on a folder that contains a secret place, such as `/etc`.
+The path is checked **after** `~`, wildcards and links are followed, so `/etc/sha*`, a link in `/tmp` and `/proc/self/root/etc/shadow` are caught too. A recursive `grep`, or a `diff` of folders, is refused on a folder that contains a secret place, such as `/etc`. Any other folder is looked through first: one secret file in it, or more than 10,000 files, and the command is refused (final review).
 
 A read that is refused here is not impossible. The model can put it in a `fix` step, where the user sees it and must say yes, or ask the user.
 
@@ -199,11 +200,11 @@ A read that is refused here is not impossible. The model can put it in a `fix` s
 | Allowed | Limits |
 |---|---|
 | `ping` | `-c` is required, 1 to 5 packets |
-| `getent hosts`, `resolvectl query` | one name |
+| `getent hosts` | one name |
 | `curl` to this machine (`127.0.0.1`, `localhost`, `[::1]`) | any page |
 | `curl` to another site | only its front page: no path, no `?`, no user name |
 
-`curl` only reads: no data to send, no extra headers, no output file except `/dev/null`, no following of redirects. A name or host can still carry a few characters out. That is the price of being able to test the network at all.
+`curl` only reads: no data to send, no extra headers, no output file except `/dev/null`, no following of redirects. The user's own `~/.curlrc` can still turn these on. A name or host can still carry a few characters out. That is the price of being able to test the network at all.
 
 ## 9. Running a command
 
@@ -211,9 +212,9 @@ One function in `infrastructure/` runs a read-only command. It takes the checked
 
 - **No shell**, and input from `/dev/null`, so nothing waits for an answer.
 - **Fixed search path** `/usr/sbin:/usr/bin:/sbin:/bin`. A fake `cat` in the user's folder is never used, and `sshd` and `nginx` are found for a normal user too.
-- **Clean environment:** English output (`LC_ALL=C.UTF-8`), no pager, no colors, and only the few variables that are needed, such as the proxy settings and the user's session bus.
-- **10 seconds**, then the command and its children are stopped, and the model reads `no answer after 10 seconds`. On a dying disk, that is a finding in itself.
-- **200,000 characters** at most are read, then the command is stopped.
+- **Clean environment:** English output (`LC_ALL=C.UTF-8`), no pager, no colors, and only the few variables that are needed, such as the proxy settings and the user's session bus. This machine itself is never asked through a proxy.
+- **10 seconds**, then the command and its children are stopped, and the model reads `no answer after 10 seconds`, or `stopped after 10 seconds: the end may be missing` if there was some output. On a dying disk, that is a finding in itself.
+- **200,000 bytes** at most are kept: the start and the end, because the newest lines of a log come last (final review).
 
 ## 10. Approaches
 
@@ -260,7 +261,7 @@ One function in `infrastructure/` runs a read-only command. It takes the checked
 
 ## 13. Calls made by Claude (please check)
 
-1. Limits: 2,000 characters for the first look (1,600 until Task 8), 1,000 per step, 10 seconds, 200,000 characters read at most.
+1. Limits: 2,000 characters for the first look (1,600 until Task 8), 1,000 per step, 10 seconds, 200,000 bytes kept at most.
 2. Grouping only for logs and space removal only for tables, so settings files stay exact.
 3. A collector leaves out `exit 0`. Only a failure shows an exit code.
 4. The thresholds: 80% for disks; 4 processes by CPU and 3 by memory.

@@ -59,11 +59,17 @@ def test_looking_again_has_the_limit_of_a_step():
     assert STEP_CHARS - 150 < len(text) <= STEP_CHARS
 
 
+def test_a_name_given_twice_is_looked_at_once():
+    shell = FakeShell()
+    assert look(shell, ("disk", "errors") * 20) == look(FakeShell(), ("disk", "errors"))
+    assert len(shell.ran) == len(set(shell.ran))
+
+
 def test_command_blocks():
     shell = FakeShell(commands={
         ("nginx", "-t"): Ran(1, 'nginx: [emerg] unexpected "}" in /etc/nginx/sites-enabled/app:13\n'),
         ("systemctl", "is-active", "nginx"): ok("inactive\n"),
-        ("cat", "/mnt/nas/list"): Ran(None, "first line\n", "no answer after 10 seconds"),
+        ("cat", "/mnt/nas/list"): Ran(None, "first line\n", "stopped after 10 seconds: the end may be missing"),
     })
     assert command_blocks(shell, [
         ("nginx  -t", ("nginx", "-t")),
@@ -72,7 +78,7 @@ def test_command_blocks():
     ]) == (
         '$ nginx  -t\nexit 1\nnginx: [emerg] unexpected "}" in /etc/nginx/sites-enabled/app:13\n\n'
         "$ systemctl is-active nginx\nexit 0\ninactive\n\n"
-        "$ cat /mnt/nas/list\nno answer after 10 seconds\nfirst line"
+        "$ cat /mnt/nas/list\nstopped after 10 seconds: the end may be missing\nfirst line"
     )
 
 

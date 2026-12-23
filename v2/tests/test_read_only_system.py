@@ -27,7 +27,8 @@ PASS = [
     "systemd-analyze", "systemd-analyze blame", "systemd-analyze critical-chain nginx.service",
     "loginctl list-sessions",
     # this system
-    "uname -a", "hostname", "hostname -I", "date", "date +%s", "date -u '+%F %T'", "timedatectl", "timedatectl status",
+    "uname -a", "hostname", "hostname -I", "date", "date +%s", "date -u '+%F %T'", "date -I",
+    "date -Iseconds", "timedatectl", "timedatectl status",
     "timedatectl show -p Timezone -p NTPSynchronized -p TimeUSec", "id sara", "groups sara", "whoami",
     "sysctl vm.swappiness", "sysctl net/ipv4/ip_forward", "sysctl -a", "lsmod", "modinfo iwlwifi",
     "lspci -k", "lspci -nnk", "lsusb",
@@ -38,7 +39,7 @@ PASS = [
     "dpkg -l nginx", "dpkg -l 'nginx*'", "dpkg --audit", "dpkg -S /usr/sbin/nginx", "dpkg -V nginx",
     "dpkg-query -L nginx",
     "apt-cache policy nginx", "apt-mark showhold", "apt-get -s install nginx", "apt-get -s -f install",
-    "apt-get --simulate dist-upgrade",
+    "apt-get --simulate dist-upgrade", "apt-get -s install 0ad 3270-common 7zip nginx=1.26.3-3+deb13u1",
     # desktop hardware
     "rfkill", "rfkill list", "rfkill list wifi", "wpctl status", "wpctl get-volume @DEFAULT_AUDIO_SINK@",
     "pactl info", "pactl list short sinks", "aplay -l",
@@ -54,10 +55,13 @@ REFUSED = [
     "journalctl --cursor-file=/tmp/c", "journalctl -f", "journalctl -fu nginx", "journalctl -D /tmp",
     # services
     "systemctl restart nginx", "systemctl start nginx", "systemctl edit nginx", "systemctl show-environment",
+    "systemctl show", "systemctl --user show -p Environment", "systemctl show --all",  # without a unit: the same
     "systemctl -H host status", "systemctl --root=/mnt status", "systemctl --failed restart nginx",
     "systemctl help nginx", "systemctl set-default multi-user.target", "loginctl terminate-user sara",
     "systemd-analyze log-level debug", "systemd-analyze cat-config /etc/shadow",
     # this system
+    "date -Id 010100002030", "date -uIns 010100002030",  # -I takes the rest of its word, so the next one sets the clock
+    "timedatectl timesync-status", "timedatectl show-timesync",  # both start a stopped systemd-timesyncd
     "date -s 2020-01-01", "date --set=2020-01-01", "date -f dates.txt", "date 010100002020", "hostname evil",
     "hostname -F name.txt", "hostname -b evil", "sysctl -w vm.swappiness=1", "sysctl vm.swappiness=1", "sysctl -p",
     "sysctl --system", "sysctl kernel/../../../etc/shadow", "sysctl /etc/shadow",  # names are paths in /proc/sys
@@ -76,6 +80,11 @@ REFUSED = [
     "apt-get install nginx", "apt-get -s -o Debug::NoLocking=1 install nginx", "apt-get -s update",
     "apt-get -s download nginx", "apt-mark hold nginx", "apt-cache gencaches", "apt-cache show /tmp/a.deb",
     "apt-get -s install tmp/a.deb",
+    # apt reads a yes or no after an option as its value, so these are real installs
+    "apt-get install -y -s no nginx", "apt-get remove -y -s 0 nginx", "apt-get upgrade -y -s off",
+    "apt-get install -y --simulate false nginx", "apt-get install -ys No nginx", "apt-get install -s 0x0 nginx",
+    "apt-get install -s 0b0 nginx", "apt-get install -s 0B00 nginx",  # zero too, since Debian 13's C library
+    "apt-get install -s 00 nginx", "apt-get install --dry-run without nginx", "apt-get install -s disable nginx",
     "dpkg -i a.deb", "dpkg --configure -a",
     "dpkg -l --configure -a", "dpkg -P nginx", "dpkg", "dpkg-query --admindir=/tmp -l",
     # desktop hardware

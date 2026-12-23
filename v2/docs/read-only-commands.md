@@ -26,17 +26,17 @@ It would need your explicit yes.
 
 | Group | Programs | Only like this |
 |---|---|---|
-| Show a file | `cat` `head` `tail` `wc` `grep` `file` `cmp` `diff` | Not the [files below](#files-that-are-never-read-without-your-yes). No `tail -f`, `grep -R` or `diff -r` |
+| Show a file | `cat` `head` `tail` `wc` `grep` `file` `cmp` `diff` | Not the [files below](#files-that-are-never-read-without-your-yes). No `tail -f`, `grep -R` or `diff -r`. `grep -r` and `diff` read a whole folder only if it has at most 10,000 files and none of them is secret |
 | Show names, owners and sizes | `ls` `stat` `find` `du` `namei` `readlink` `realpath` `lsattr` `getfacl` | `find` only searches: no `-delete` or `-exec` |
 | Disks | `df` `lsblk` `findmnt` `swapon` `lsof` `lvs` `vgs` `pvs` | `swapon` only with `--show` |
 | Processes and memory | `ps` `top` `pgrep` `free` `uptime` | `ps` never shows the environment of programs, which can hold passwords. `top` only with `-b` |
-| Services, logs and startup | `systemctl` `journalctl` `systemd-analyze` `loginctl` | Only what shows something, such as `systemctl status` |
+| Services, logs and startup | `systemctl` `journalctl` `systemd-analyze` `loginctl` | Only what shows something, such as `systemctl status`. `systemctl show` only with the name of a unit |
 | This system | `uname` `hostname` `date` `timedatectl` `id` `groups` `whoami` `sysctl` `lsmod` `modinfo` `lspci` `lsusb` | No new name, time or setting |
 | Users and login | `getent` `chage` `passwd` `visudo` `crontab` `sshd` | Only `chage -l`, `passwd -S`, `visudo -c`, `crontab -l`, and `sshd` with `-t`, `-T` or `-G` |
 | Packages | `dpkg` `dpkg-query` `apt-cache` `apt-mark` `apt-get` | `apt-get` only as a rehearsal, with `-s`. As root, apt may refresh its own cache in `/var/cache/apt` |
 | Desktop hardware | `rfkill` `iw` `wpctl` `pactl` `aplay` | Only listing and showing |
-| Web servers | `nginx` `apache2ctl` `openssl` | Only checking the settings, and showing a certificate with `openssl x509` |
-| Network | `ip` `ss` `resolvectl` `nmcli` `nft` `iptables` `ip6tables` `ufw` | Only showing. `nmcli` never shows saved Wi-Fi passwords |
+| Web servers | `nginx` `apache2ctl` `openssl` | Only checking the settings, and showing a certificate with `openssl x509`. `nginx -t` creates its log files, its temporary folders and an empty pid file if they are missing |
+| Network | `ip` `ss` `nmcli` `nft` `iptables` `ip6tables` `ufw` | Only showing. `nmcli` never shows saved Wi-Fi passwords |
 | Network tests | `ping` `curl` | See [below](#network-tests) |
 
 ## What is never read-only
@@ -48,8 +48,13 @@ It would need your explicit yes.
 | `journalctl --vacuum-size=1M`, `journalctl --rotate` | Deletes or rotates logs |
 | `ss -K` | Closes network connections |
 | `date 010100002020`, `hostname new-name`, `sysctl vm.swappiness=1` | A plain word is enough to change the setting |
-| `resolvectl dns eth0 1.1.1.1` | Changes the DNS server. `resolvectl dns eth0` only shows it |
+| `date -Id 010100002030` | Sets the clock too: `-I` takes the `d`, so the number is a plain word |
+| `apt-get remove -y -s no nginx` | apt reads `-s no` as "no rehearsal", so this really removes the package |
+| `resolvectl status`, `timedatectl timesync-status` | Start their service if it is stopped, so looking would change the problem. `systemctl status systemd-resolved` and `cat /etc/resolv.conf` don't |
+| `systemctl show`, `systemctl --user show` | Without a unit's name, they show the environment that services get, which can hold passwords |
 | `diff /etc /mnt/backup/etc` | Compares every file in both folders, including the password file |
+| `cat /proc/123/fd/3` | Can take data away from the running program 123 |
+| `cat /proc/self/cwd/etc/hostname` | Can mean another file for the check than for the command |
 | `dmesg` | `journalctl -k` shows the same messages |
 | `blkid` | Can write a cache file. `lsblk -f` shows the same |
 
@@ -60,25 +65,28 @@ A command that isn't read-only isn't forbidden. Linux AI shows it to you, with a
 Their names, owners and permissions may be shown, because many repairs need them.
 
 - **Password files:** `/etc/shadow`, `/etc/gshadow` and their copies.
-- **Private keys:** SSH, TLS, WireGuard and GnuPG keys, and any file named `*.key`. The public files in `~/.ssh`, such as `config` and `known_hosts`, may be read.
-- **Saved network passwords:** NetworkManager, `wpa_supplicant`, `iwd` and PPP.
-- **Personal logins:** browser profiles, key rings and password stores, `~/.aws`, `~/.kube`, and files named `.netrc`, `.git-credentials`, `.pgpass`, `.my.cnf` or `.env`.
+- **Private keys:** SSH, TLS, WireGuard and GnuPG keys, and any file named `*.key`, `privkey*.pem`, `id_rsa*`, `id_dsa*`, `id_ecdsa*` or `id_ed25519*`. Files named `*.pub`, and the public files in `~/.ssh` such as `config` and `known_hosts`, may be read.
+- **Saved network passwords:** NetworkManager, netplan, `/etc/network/interfaces`, `wpa_supplicant`, `iwd` and PPP.
+- **Passwords given to services:** `/run/credentials` and `/etc/credstore`.
+- **Personal logins:** browser and Thunderbird profiles, key rings and password stores, `~/.aws`, `~/.kube`, and files named `.netrc`, `.git-credentials`, `.pgpass`, `.my.cnf` or `.env`.
 - **History:** any file named `*_history`, such as `.bash_history`.
-- **The environment and memory of running programs** in `/proc`.
-- **Devices** in `/dev`, because opening some of them can hang or even restart the machine.
+- **The environment and memory of programs:** in `/proc`, in files named `swapfile` or `swap.img`, and in the files that crashed programs leave behind.
+- **Devices:** `/dev`, the registers of PCI cards, and the kernel's test files in `/sys/kernel/debug` and `/sys/kernel/tracing`. Opening some of them can hang or even restart the machine.
 
-**This list can miss something.** A password inside an app's own settings file looks like any other text, and `grep -r` in a folder can also read a key file there. If you know of a place that is missing, please open an issue.
+These places count everywhere: `/timeshift/snapshots/…/etc/shadow` and `/mnt/etc/shadow` are as secret as `/etc/shadow`.
+
+**This list can miss something.** A password inside an app's own settings file looks like any other text, and so does a private key in a file with an ordinary name. If you know of a place that is missing, please open an issue.
 
 ## Network tests
 
 | Command | Limit |
 |---|---|
 | `ping` | 1 to 5 packets to one host; `-c` is required |
-| `getent hosts`, `resolvectl query` | one name at a time |
+| `getent hosts` | one name at a time |
 | `curl` to this machine | any page |
 | `curl` to another site | only its front page, such as `https://example.org/` |
 
-`curl` can't send data, save files or follow redirects. A name in a test could still carry a few characters out of your machine. Without such tests, Linux AI couldn't tell a broken network from a site that is down.
+No option that sends data, saves a file or follows a redirect is allowed. But `curl` also reads your own settings in `~/.curlrc`: if you turned one of these on there, it stays on. A name in a test could still carry a few characters out of your machine. Without such tests, Linux AI couldn't tell a broken network from a site that is down.
 
 ## Adding a program
 

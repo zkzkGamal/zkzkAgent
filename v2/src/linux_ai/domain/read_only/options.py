@@ -16,6 +16,7 @@ class Options:
 
     short: str = ""  # letters without a value: -l, or joined: -la
     short_valued: str = ""  # letters with a value: -n 20 or -n20
+    short_optional: str = ""  # letters that take the rest of their word, never the next word: -I or -Iseconds
     long: frozenset[str] = frozenset()  # --name
     long_valued: frozenset[str] = frozenset()  # --name=value or --name value
     long_optional: frozenset[str] = frozenset()  # --name or --name=value, never the next word
@@ -78,6 +79,9 @@ def read_options(
                     break  # the rest of the word was the value
                 elif letter in options.short:
                     found.append((name, None if rest else number_after(name)))
+                elif letter in options.short_optional:
+                    found.append((name, rest or None))
+                    break
                 elif letter in options.short_valued:
                     found.append((name, rest or next_word(name)))
                     break

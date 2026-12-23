@@ -36,9 +36,9 @@ def first_look(shell: Shell) -> str:
 
 
 def look(shell: Shell, names: Sequence[str], limit: int = STEP_CHARS) -> str:
-    """The named collectors, together at most `limit` characters."""
+    """The named collectors, each one once, together at most `limit` characters."""
     blocks = []
-    for name in names:
+    for name in dict.fromkeys(names):
         spec = COLLECTOR_SPECS[name]
         body = tidy(spec.show(tuple(shell.run(command) for command in spec.commands)), spec.kind)
         blocks.append(_Block(f"{name}\n" if "\n" in body else f"{name}: ", body))

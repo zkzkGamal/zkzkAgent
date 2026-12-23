@@ -108,7 +108,7 @@ These commands are behind them. All of them only read, and none of them uses the
 | `errors` | `journalctl -b -p err -n 500 -o short --no-hostname --no-pager _TRANSPORT=audit _TRANSPORT=driver _TRANSPORT=syslog _TRANSPORT=journal _TRANSPORT=stdout` | All lines. The kernel is left out, because it has its own collector |
 | `failed_units` | `systemctl list-units --state=failed,auto-restart --plain --no-legend --no-pager` | All rows. `auto-restart` is a service that crashes again and again |
 | `kernel` | `journalctl -k -b -p warning -n 500 -o short --no-hostname --no-pager` | All lines |
-| `disk` | `df -hl -x squashfs -x erofs -x iso9660 -x udf -x efivarfs`<br>`df -il -x squashfs -x erofs -x iso9660 -x udf -x efivarfs`<br>`findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS` | The row of `/`, filesystems that are 80% full or more, and disks mounted read-only. CDs and other images are left out: they are always full |
+| `disk` | `df -hl -x squashfs -x erofs -x iso9660 -x udf -x efivarfs`<br>`df -il -x squashfs -x erofs -x iso9660 -x udf -x efivarfs`<br>`findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS`<br>`grep -rs [1-9] /sys/fs/ext4 --include=errors_count` | The row of `/`, filesystems that are 80% full or more, disks mounted read-only, and disks where ext4 counted errors. After an error ext4 may stop all writing, and since Linux 6.12 the mount options don't show that. CDs and other images are left out: they are always full |
 | `memory` | `free -m` | All lines |
 | `processes` | `top -b -n 2 -d 1 -w 200` | From the second measurement: the load, the 4 programs using the most CPU and the 3 using the most memory |
 | `network` | `ip -brief address`<br>`ip route show default`<br>`cat /etc/resolv.conf` | Real interfaces, the default route, and the DNS servers |
@@ -176,7 +176,8 @@ exit 0
 Dec 17 10:22:10 app[922]: retry 22 (31 times, last 10:52:10)
 ```
 
-- A command that did not finish has the reason in place of its exit code: `not installed`, `could not be started`, `no answer after 10 seconds` or `stopped after 200,000 bytes`.
+- A command that did not finish has the reason in place of its exit code: `not installed`, `could not be started`, `no answer after 10 seconds`, or `stopped after 10 seconds: the end may be missing`.
+- If a command writes more than 200,000 bytes, its start and its end are kept, with a marker between them: `… (cut 3,170 bytes here)`.
 - After `ask`, the model gets the user's answer.
 - If the user refuses a command, the model gets `The user declined: <cmd>`.
 

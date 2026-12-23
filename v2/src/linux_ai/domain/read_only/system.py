@@ -101,6 +101,10 @@ def _openssl(words: tuple[str, ...], paths: Paths, program: str) -> None:
 _USER = r"[\w.@$-]+"
 _UNITS = r"[\w@:.\\*?\[\]/-]+"  # systemd matches wildcards in unit names itself
 _PACKAGES = r"[\w.+:*?\[\]~=-]+"  # dpkg and apt match wildcards in package names themselves
+# apt reads a yes, a no or a number after an option as its value: `-s no` would turn the rehearsal off
+_APT_PACKAGE = (
+    r"(?!(?i:no|false|without|off|disable|yes|true|with|on|enable|[0-9]+|0[bx][0-9a-f]+)\Z)[a-z0-9][\w.+:~=-]*"
+)
 _LVM = WordRule(
     options=Options(
         short="av", short_valued="oOS",
@@ -161,7 +165,7 @@ SYSTEM_RULES: dict[str, Rule] = {
     "uptime": WordRule(options=Options(short="ps", long=names("--pretty --since"))),
     # Services, logs and startup
     "systemctl": WordRule(  # no -H, -M, --root, --image: other machines and other systems
-        bare=True, words=_UNITS,
+        bare=True, words=_UNITS, never_alone=names("show"),  # alone it shows the environment of all services
         commands=names(
             "status show cat is-active is-enabled is-failed is-system-running list-units list-unit-files "
             "list-timers list-sockets list-paths list-automounts list-dependencies list-jobs get-default"
@@ -217,11 +221,12 @@ SYSTEM_RULES: dict[str, Rule] = {
         long=names("--alias --all-fqdns --domain --fqdn --long --ip-address --all-ip-addresses --short"),
     )),
     "date": WordRule(words=r"\+.*", most=1, options=Options(  # a word without + would set the clock
-        short="uRI", short_valued="d", long=names("--utc --universal --rfc-email"),
+        short="uR", short_optional="I", short_valued="d", long=names("--utc --universal --rfc-email"),
         long_valued=names("--date --rfc-3339"), long_optional=names("--iso-8601"),
     )),
     "timedatectl": WordRule(
-        bare=True, commands=names("status show timesync-status show-timesync list-timezones"),
+        # no timesync-status and show-timesync: they start a stopped systemd-timesyncd
+        bare=True, commands=names("status show list-timezones"),
         options=Options(
             short="a", short_valued="pP", long=names("--all --value --no-pager"), long_valued=names("--property"),
         ),
@@ -278,7 +283,7 @@ SYSTEM_RULES: dict[str, Rule] = {
     "apt-mark": WordRule(commands=names("showhold showauto showmanual"), words=_PACKAGES),
     "apt-get": WordRule(  # only a rehearsal; update and download would use the network even then
         needs=names("-s --simulate --just-print --dry-run --recon --no-act"),
-        commands=names("install remove purge upgrade dist-upgrade autoremove check"), words=r"[a-z0-9][\w.+:~=-]*",
+        commands=names("install remove purge upgrade dist-upgrade autoremove check"), words=_APT_PACKAGE,
         options=Options(short="sfyqV", long=names(
             "--simulate --just-print --dry-run --recon --no-act --fix-broken --yes --assume-yes --assume-no --quiet "
             "--verbose-versions --no-install-recommends --only-upgrade --no-upgrade --with-new-pkgs --purge --reinstall"
@@ -300,7 +305,8 @@ SYSTEM_RULES: dict[str, Rule] = {
         words=r"[\w@.-]+", options=Options(short_valued="f", long_valued=names("--format")),
     ),
     "aplay": only("-l", "-L", "--list-devices", "--list-pcms"),  # with a file it plays it
-    # Web servers. Like every start of nginx, `nginx -t` creates missing log files; it changes nothing else.
+    # Web servers. Like every start of nginx, `nginx -t` creates its log files, its temporary folders and
+    # an empty pid file if they are missing (ngx_init_cycle in nginx's source). It changes nothing that exists.
     "nginx": only("-t", "-T", "-t -q", "-v", "-V"),
     "apache2ctl": only("configtest", "-t", "-S", "-M", "-v", "-V"),
     "openssl": _openssl,

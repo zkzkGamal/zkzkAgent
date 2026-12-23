@@ -7,11 +7,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from linux_ai.domain.read_only.options import Options, Refused, read_options
-from linux_ai.domain.read_only.places import full_path, holds_device, holds_secret, is_device, is_secret
+from linux_ai.domain.read_only.places import (
+    full_path,
+    goes_through_a_program,
+    holds_device,
+    holds_secret,
+    is_device,
+    is_secret,
+)
 from zkzk_shared.domain.command_policy import Paths
 
 # Raises Refused if the program's words are not read-only.
 Rule = Callable[[tuple[str, ...], Paths, str], None]
+MOST_IN_A_FOLDER = 10_000  # a folder with more can't be looked through quickly
 
 
 def check_contents(word: str, paths: Paths) -> str:
@@ -27,7 +35,21 @@ def check_not_device(word: str, paths: Paths) -> str:
     real = paths.real(word)
     if is_device(real):
         raise Refused(f"{word} is a device: reading it can hang or change the machine.")
+    if goes_through_a_program(word) or goes_through_a_program(real):
+        raise Refused(f"{word} goes through a running program: write the file's own path.")
     return real
+
+
+def check_folder(word: str, real: str, paths: Paths) -> None:
+    """Refuse a folder with a file below it whose contents may not be shown."""
+    if holds_device(real) or holds_secret(real):
+        raise Refused(f"{word} has secret or device files in it: name a smaller folder.")
+    below = paths.below(real, MOST_IN_A_FOLDER)
+    if below is None:
+        raise Refused(f"{word} has more than {MOST_IN_A_FOLDER:,} files, too many to check: name a smaller folder.")
+    for path in below:
+        if is_secret(path) or is_device(path) or goes_through_a_program(path):
+            raise Refused(f"{word} has a file in it that may not be shown, {path!r}: name a smaller folder.")
 
 
 @dataclass(frozen=True)
@@ -52,8 +74,10 @@ class FileRule:
                 full_path(word)
                 continue
             real = check_contents(word, paths) if self.reads else check_not_device(word, paths)
-            if (recursive or self.folders) and (holds_device(real) or (self.reads and holds_secret(real))):
-                raise Refused(f"{word} has secret or device files in it: name a smaller folder.")
+            if self.reads and (recursive or self.folders):
+                check_folder(word, real, paths)
+            elif recursive and holds_device(real):
+                raise Refused(f"{word} has device files in it: name a smaller folder.")
 
 
 @dataclass(frozen=True)
@@ -64,6 +88,7 @@ class WordRule:
     needs: frozenset[str] = frozenset()  # it only reads with one of these options: `swapon --show`
     commands: frozenset[str] = frozenset()  # the first other word must be one of these: `systemctl status`
     bare: bool = False  # may also run without a command
+    never_alone: frozenset[str] = frozenset()  # the commands that need a further word: `systemctl show nginx`
     words: str = ""  # the pattern every further word must match; empty: no further words
     most: int | None = None  # how many further words at most
 
@@ -74,6 +99,8 @@ class WordRule:
         if self.commands and others:
             if others[0] not in self.commands:
                 raise Refused(f"'{program} {others[0]}' is not on the read-only list.")
+            if others[0] in self.never_alone and len(others) == 1:
+                raise Refused(f"'{program} {others[0]}' needs a name: alone it can show passwords.")
             others = others[1:]
         elif self.commands and not self.bare:
             raise Refused(f"{program} needs one of its read-only commands: {', '.join(sorted(self.commands))}.")

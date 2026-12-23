@@ -129,10 +129,7 @@ NETWORK_RULES: dict[str, Rule] = {
     "getent": WordRule(  # never shadow and gshadow; hosts asks the DNS server, so one name at a time
         commands=names("passwd group services protocols hosts ahosts ahostsv4 ahostsv6"), words=r"[\w.@$:-]+", most=1,
     ),
-    "resolvectl": WordRule(  # `dns eth0` shows, but `dns eth0 1.1.1.1` would change it: one word at most
-        bare=True, commands=names("status query dns domain statistics"), words=_HOST, most=1,
-        options=Options(short="46", long=names("--no-pager")),
-    ),
+    # no resolvectl: even `resolvectl status` starts a stopped systemd-resolved, which hides the problem
     "nmcli": _nmcli,
     "nft": only("list ruleset", "-a list ruleset", "list tables"),
     "iptables": _IPTABLES, "ip6tables": _IPTABLES,

@@ -139,10 +139,19 @@ def test_hidden_messages_with_some_visible():
     assert show("errors", ok(HINT + line + "\n")).splitlines() == [HIDDEN, line]
 
 
+def test_a_programs_own_error_about_permissions_stays():
+    line = "Dec 17 10:00:01 app[900]: open /srv/data: insufficient permissions"
+    assert show("errors", ok(line + "\n")) == line
+    assert show("errors", ok(HINT + line + "\n")).splitlines() == [HIDDEN, line]
+    for own in ("Hint: use --force", "No journal files were opened due to insufficient permissions."):
+        line = f"Dec 17 10:00:01 app[900]: {own}"
+        assert show("errors", ok(line + "\n")) == line
+
+
 def test_slow_journal_keeps_what_it_got():
     line = "Dec 17 10:00:01 app[900]: disk quota exceeded"
-    ran = Ran(None, line + "\n", "no answer after 10 seconds")
-    assert show("errors", ran).splitlines() == [line, "journalctl: no answer after 10 seconds"]
+    ran = Ran(None, line + "\n", "stopped after 10 seconds: the end may be missing")
+    assert show("errors", ran).splitlines() == [line, "journalctl: stopped after 10 seconds: the end may be missing"]
 
 
 def test_crash_looping_service_is_shown():
@@ -157,10 +166,11 @@ def test_failed_units_without_systemd():
 
 
 def test_full_disk_and_no_inodes_left():
-    space, inodes, mounts = (ran.output for ran in HEALTHY["disk"])
+    space, inodes, mounts = (ran.output for ran in HEALTHY["disk"][:3])
     space = space.replace("4.2G   15G  23% /", " 19G  0.2G  99% /").replace("12M  113M  10%", "99M   25M  80%")
     inodes = inodes.replace("60K    1.2M    5%", "1.3M       0  100%")
-    lines = [" ".join(line.split()) for line in show("disk", ok(space), ok(inodes), ok(mounts)).splitlines()]
+    text = show("disk", ok(space), ok(inodes), ok(mounts), HEALTHY["disk"][3])
+    lines = [" ".join(line.split()) for line in text.splitlines()]
     assert lines == [
         "Filesystem Size Used Avail Use% Mounted on", "/dev/vda1 20G 19G 0.2G 99% /",
         "/dev/vda15 124M 99M 25M 80% /boot/efi", "(1 more filesystem, below 80%)",
@@ -173,8 +183,27 @@ def test_disks_mounted_read_only():
         "/ /dev/vda1 ext4 ro,relatime\n/data /dev/vdb1 ext4 ro\n/home /dev/vdc1 ext4 rw,errors=remount-ro\n"
         "/snap/core/1 /dev/loop1 squashfs ro,nodev\n/media/cd /dev/sr0 iso9660 ro\n/sys/fs/cgroup tmpfs tmpfs ro\n"
     )
-    lines = show("disk", *HEALTHY["disk"][:2], ok(mounts)).splitlines()
+    lines = show("disk", *HEALTHY["disk"][:2], ok(mounts), HEALTHY["disk"][3]).splitlines()
     assert lines[-2:] == ["read-only: / /dev/vda1 ext4", "read-only: /data /dev/vdb1 ext4"]
+
+
+def test_disk_errors_that_the_mount_options_hide():
+    # since Linux 6.12, a disk that ext4 stopped writing to after an error is still listed as `rw`
+    counters = ok("/sys/fs/ext4/vda1/errors_count:1\n/sys/fs/ext4/dm-0/errors_count:27\n")
+    lines = show("disk", *HEALTHY["disk"][:3], counters).splitlines()
+    assert lines[-2:] == ["ext4 errors: vda1 1", "ext4 errors: dm-0 27"]
+
+
+def test_a_machine_without_ext4_has_no_ext4_errors():
+    healthy = show("disk", *HEALTHY["disk"])
+    assert show("disk", *HEALTHY["disk"][:3], Ran(2, "")) == healthy
+
+
+def test_ext4_counters_that_cannot_be_read_are_named():
+    for ran, line in (
+        (Ran(None, "", "no answer after 10 seconds"), "grep: no answer after 10 seconds"), (Ran(2, "odd\n"), "odd"),
+    ):
+        assert line in show("disk", *HEALTHY["disk"][:3], ran).splitlines()
 
 
 def test_images_never_look_like_full_disks():
@@ -193,8 +222,9 @@ def test_disk_with_one_mount_that_cannot_be_read():
 
 def test_disk_that_does_not_answer():
     ran = Ran(None, "", "no answer after 10 seconds")
-    assert show("disk", ran, ran, ran).splitlines() == [
+    assert show("disk", ran, ran, ran, ran).splitlines() == [
         "df: no answer after 10 seconds", "df: no answer after 10 seconds", "findmnt: no answer after 10 seconds",
+        "grep: no answer after 10 seconds",
     ]
 
 
