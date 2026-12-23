@@ -11,6 +11,7 @@ Pure: no I/O. Links are followed through the Paths port.
 from __future__ import annotations
 
 from linux_ai.domain.read_only.files import FILE_RULES
+from linux_ai.domain.read_only.network import NETWORK_RULES
 from linux_ai.domain.read_only.options import Options, Refused, read_options
 from linux_ai.domain.read_only.places import SECRET_NAMES, SECRET_PLACES, holds_secret, is_secret
 from linux_ai.domain.read_only.rules import Rule
@@ -22,7 +23,7 @@ __all__ = [
     "is_secret", "read_options",
 ]
 
-RULES: dict[str, Rule] = {**FILE_RULES, **SYSTEM_RULES}
+RULES: dict[str, Rule] = {**FILE_RULES, **SYSTEM_RULES, **NETWORK_RULES}
 
 
 def _check(program: str, rule: Rule) -> Check:

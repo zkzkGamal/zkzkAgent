@@ -244,7 +244,6 @@ SYSTEM_RULES: dict[str, Rule] = {
     "lspci": WordRule(options=Options(short="mtvkbDn", short_valued="sd")),
     "lsusb": WordRule(options=Options(short="vt", short_valued="sd", long=names("--verbose --tree"))),
     # Users and login
-    "getent": WordRule(commands=names("passwd group services protocols"), words=_USER),  # never shadow, gshadow
     "chage": WordRule(needs=names("-l --list"), words=_USER, most=1, options=Options(
         short="li", long=names("--list --iso8601"),
     )),
