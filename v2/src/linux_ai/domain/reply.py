@@ -24,8 +24,10 @@ class Step(enum.Enum):
     DONE = "done"
 
 
-# What the model may ask the runtime to collect. Phase 3 decides the commands.
-COLLECTORS: tuple[str, ...] = ("errors", "failed_units", "kernel", "disk", "memory", "processes", "network")
+# What the model may ask the runtime to collect (Phase 3 design §6).
+COLLECTORS: tuple[str, ...] = (
+    "system", "errors", "failed_units", "kernel", "disk", "memory", "processes", "network",
+)
 
 # Limits, in characters, and the size of every list.
 WHY_MAX = 200

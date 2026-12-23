@@ -90,3 +90,9 @@ def test_bad_replies_are_rejected(text, fragment):
 def test_design_examples_parse():
     for text in DESIGN_EXAMPLES:
         parse_reply(text)
+
+
+def test_system_is_a_collector():
+    # Phase 3 design O4: the Linux version, the clock and broken packages
+    text = '{"step":"observe","why":"Check the clock.","collectors":["system"]}'
+    assert parse_reply(text) == Observe("Check the clock.", ("system",))

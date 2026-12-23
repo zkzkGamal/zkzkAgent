@@ -14,7 +14,7 @@ from zkzk_shared.domain.command_policy import V1_POLICY, CommandPolicy, Verdict
 
 
 class LocalPaths:
-    """Expands ~ and globs on this machine; relative globs from `cwd` (None: the process's)."""
+    """Expands ~ and globs and follows links on this machine; relative paths from `cwd` (None: the process's)."""
 
     def __init__(self, cwd: str | os.PathLike[str] | None = None) -> None:
         self._cwd = cwd
@@ -24,6 +24,34 @@ class LocalPaths:
 
     def glob(self, pattern: str) -> list[str]:
         return glob.glob(pattern, root_dir=None if os.path.isabs(pattern) else self._cwd)
+
+    def real(self, path: str) -> str:
+        if not os.path.isabs(path):
+            path = os.path.join(os.fspath(self._cwd) if self._cwd is not None else os.getcwd(), path)
+        if self._cwd is None:
+            return os.path.realpath(path)
+        # /proc/self/cwd leads to the folder of the process that asks, so ask from where the command
+        # will run. This moves the whole process for a moment: not for programs with several threads.
+        before = os.open(".", os.O_PATH | os.O_DIRECTORY)
+        try:
+            os.chdir(self._cwd)
+            return os.path.realpath(path)
+        finally:
+            os.fchdir(before)
+            os.close(before)
+
+    def below(self, folder: str, most: int) -> tuple[str, ...] | None:
+        found: list[str] = []
+        entries = 0
+        for parent, folders, files in os.walk(folder):  # doesn't go into links
+            entries += len(folders) + len(files)
+            if entries > most:
+                return None
+            for path in (os.path.join(parent, name) for name in folders + files):
+                found.append(path)
+                if os.path.islink(path):
+                    found.append(self.real(path))
+        return tuple(found)
 
 
 def classify(

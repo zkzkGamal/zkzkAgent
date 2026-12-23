@@ -7,16 +7,20 @@ from zkzk_shared.domain.command_policy import V1_POLICY, CommandPolicy, Tier
 
 
 class FakePaths:
-    """Expands ~ to /home/user, and globs from a fixed table."""
+    """Expands ~ to /home/user, globs from a fixed table, and follows links from another."""
 
-    def __init__(self, files=None):
+    def __init__(self, files=None, links=None):
         self.files = files or {}
+        self.links = links or {}
 
     def home(self, word):
         return "/home/user" + word[1:]
 
     def glob(self, pattern):
         return list(self.files.get(pattern, []))
+
+    def real(self, path):
+        return self.links.get(path, path)
 
 
 NO_FILES = FakePaths()
@@ -71,3 +75,57 @@ def test_policy_cannot_be_loosened_after_it_is_made():
     names.add("rm")
     assert policy.classify("ls --evil", NO_FILES).tier is Tier.DANGEROUS  # ...changes nothing
     assert policy.classify("rm x", NO_FILES).tier is Tier.DANGEROUS
+
+
+# A check per program (Phase 3 design §8.1): v2 reads each program's words itself.
+
+
+def no_secrets(words, paths):
+    return "It reads a secret file." if "/etc/shadow" in map(paths.real, words) else None
+
+
+def test_a_check_can_refuse():
+    policy = CommandPolicy(read_only={"cat"}, checks={"cat": no_secrets})
+    assert policy.classify("cat /etc/fstab", NO_FILES).argv == ("cat", "/etc/fstab")
+    verdict = policy.classify("cat /tmp/link", FakePaths(links={"/tmp/link": "/etc/shadow"}))
+    assert (verdict.tier, verdict.argv, verdict.reason) == (Tier.DANGEROUS, None, "It reads a secret file.")
+    assert not V1_POLICY.checks and V1_POLICY.expand  # v1's results stay exactly the same
+
+
+def test_a_check_gets_the_words():
+    seen = []
+    policy = CommandPolicy(read_only={"cat"}, checks={"cat": lambda words, paths: seen.append(words)})
+    policy.classify("cat ~/notes *.txt", FakePaths({"*.txt": ["b.txt", "a.txt"]}))
+    assert seen == [("/home/user/notes", "a.txt", "b.txt")]  # after expansion, without the program
+
+
+class NoExpansion(FakePaths):
+    def home(self, word):
+        raise AssertionError("~ was expanded")
+
+    def glob(self, pattern):
+        raise AssertionError("a wildcard was expanded")
+
+
+def test_no_expansion_keeps_words():
+    seen = []
+    policy = CommandPolicy(read_only={"ls"}, checks={"ls": lambda words, paths: seen.append(words)}, expand=False)
+    assert policy.classify("ls ~/x *.txt", NoExpansion()).argv == ("ls", "~/x", "*.txt")
+    assert seen == [("~/x", "*.txt")]
+
+
+def test_checks_cannot_be_changed_later():
+    checks = {"ls": lambda words, paths: None}
+    policy = CommandPolicy(read_only={"ls"}, checks=checks)
+    checks["ls"] = lambda words, paths: "changed later"  # changing the caller's dict...
+    assert policy.classify("ls", NO_FILES).tier is Tier.READ_ONLY  # ...changes nothing
+    with pytest.raises(TypeError):
+        policy.checks["ls"] = lambda words, paths: None
+
+
+def test_a_crashing_check_is_dangerous():
+    def broken(words, paths):
+        raise ValueError("bug in a check")
+
+    verdict = CommandPolicy(read_only={"cat"}, checks={"cat": broken}).classify("cat x", NO_FILES)
+    assert (verdict.tier, verdict.reason) == (Tier.DANGEROUS, "The check for cat failed.")

@@ -88,21 +88,23 @@
   <text class="dx" x="680" y="386">how variants are made</text>
 
   <!-- Phase 3 -->
-  <rect class="run" x="966" y="190" width="272" height="205" rx="10" stroke="#ffffff" stroke-width="3"/>
-  <rect x="1174" y="200" width="52" height="22" rx="11" fill="#ffffff"/>
-  <text class="now" x="1200" y="216" text-anchor="middle">NOW</text>
+  <rect class="run" x="966" y="190" width="272" height="205" rx="10"/>
+  <rect x="1162" y="200" width="64" height="22" rx="11" fill="#ffffff" fill-opacity="0.55"/>
+  <text class="now" x="1194" y="216" text-anchor="middle">DONE</text>
   <text class="pn" x="982" y="216">PHASE 3</text>
   <text class="ti" x="982" y="240">Observe tools</text>
-  <text class="tx" x="982" y="266">read-only collectors</text>
-  <text class="tx" x="982" y="288">journalctl, systemctl, df, ...</text>
-  <text class="tx" x="982" y="310">output fits the context</text>
+  <text class="tx" x="982" y="266">8 read-only collectors</text>
+  <text class="tx" x="982" y="288">rules for 75 programs</text>
+  <text class="tx" x="982" y="310">checked in a Debian 13 VM</text>
   <line class="div" x1="982" y1="326" x2="1222" y2="326"/>
   <text class="dh" x="982" y="348">Decide first</text>
   <text class="dx" x="982" y="368">context budget per tool</text>
   <text class="dx" x="982" y="386">which commands per category</text>
 
   <!-- Phase 4 -->
-  <rect class="data" x="1268" y="190" width="272" height="205" rx="10"/>
+  <rect class="data" x="1268" y="190" width="272" height="205" rx="10" stroke="#ffffff" stroke-width="3"/>
+  <rect x="1476" y="200" width="52" height="22" rx="11" fill="#ffffff"/>
+  <text class="now" x="1502" y="216" text-anchor="middle">NOW</text>
   <text class="pn" x="1284" y="216">PHASE 4</text>
   <text class="ti" x="1284" y="240">Fault injection in VMs</text>
   <text class="tx" x="1284" y="266">one command: fresh VM →</text>
@@ -110,8 +112,8 @@
   <text class="tx" x="1284" y="310">every fault reproducible</text>
   <line class="div" x1="1284" y1="326" x2="1524" y2="326"/>
   <text class="dh" x="1284" y="348">Decide first</text>
-  <text class="dx" x="1284" y="368">QEMU/KVM, Vagrant or Incus</text>
-  <text class="dx" x="1284" y="386">base image, reset method</text>
+  <text class="dx" x="1284" y="368">packages in a closed-off VM</text>
+  <text class="dx" x="1284" y="386">reset between faults</text>
 
   <!-- Row 2 -->
   <!-- Phase 5 -->
