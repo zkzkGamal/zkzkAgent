@@ -31,7 +31,7 @@
 1. **`~` is not expanded either,** for the same reason as wildcards. A `~` or a wildcard in a file name is refused with the reason `write the full path: ~ and wildcards are not expanded`. Patterns that a program matches itself (`find -name '*.gz'`, `grep`, `journalctl -g`) stay allowed.
 2. **`df` leaves out squashfs and efivarfs itself** (`-x squashfs -x efivarfs`), instead of our code filtering them.
 3. **The read limit counts bytes** (200,000), because a process gives bytes.
-4. **`HOME=/nonexistent`**, so `curl` ignores `~/.curlrc` and `top` ignores `~/.toprc`. The command that runs is exactly the one checked.
+4. **`HOME=/nonexistent`**, so `top` ignores `~/.toprc`, which could change its columns. *Corrected in Task 7:* `curl` still finds `~/.curlrc`, because it also looks up the home folder in the user list. That is fine: it is the user's own file, and a proxy in it can be the very thing to repair.
 5. **A program check that crashes counts as DANGEROUS,** never as read-only.
 6. **`--` is refused in every program.** It's rarely needed, and programs disagree on what it means.
 
