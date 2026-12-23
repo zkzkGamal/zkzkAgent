@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["cron"],
+  "restart": [],
   "setup": [
     "mkdir -p {{folder}}",
     "echo '* * * * * root date > {{folder}}/last-run' > /etc/cron.d/{{job}}",

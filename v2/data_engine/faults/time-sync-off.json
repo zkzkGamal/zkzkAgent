@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["systemd-timesyncd", "tzdata", "util-linux-extra"],
+  "restart": [],
   "setup": [
     "timedatectl set-timezone {{zone}}",
     "timedatectl set-ntp true",

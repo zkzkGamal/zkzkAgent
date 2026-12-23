@@ -6,6 +6,7 @@
   ],
   "vm": "desktop",
   "packages": ["network-manager", "hostapd", "dnsmasq-base", "iw", "iproute2", "iputils-ping"],
+  "restart": [],
   "setup": [
     "modprobe mac80211_hwsim radios=2",
     "timeout 20 sh -c 'until ip link show wlan1; do sleep 1; done'",

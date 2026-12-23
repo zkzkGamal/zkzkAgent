@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["dnsmasq-base", "iproute2", "curl", "python3"],
+  "restart": [],
   "setup": [
     "ip netns add internet",
     "ip link add wan0 type veth peer name eth0 netns internet",

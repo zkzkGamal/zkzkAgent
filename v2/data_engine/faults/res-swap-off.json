@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["util-linux"],
+  "restart": [],
   "setup": [
     "mkdir -p \"$(dirname {{swap}})\"",
     "dd if=/dev/zero of={{swap}} bs=1M count={{size}} status=none",

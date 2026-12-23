@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["python3", "curl"],
+  "restart": [],
   "setup": [
     "mkdir -p {{folder}}",
     "echo 'It works' > {{folder}}/index.html",

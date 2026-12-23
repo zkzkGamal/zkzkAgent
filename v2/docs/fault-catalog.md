@@ -46,6 +46,7 @@ Each recipe is one JSON file, `v2/data_engine/faults/<id>.json`. This one remove
   ],
   "vm": "base",
   "packages": ["util-linux"],
+  "restart": [],
   "setup": [
     "mkdir -p {{folder}}",
     "printf '#!/bin/sh\\necho \"{{word}} done\"\\n' > {{folder}}/{{script}}",
@@ -82,6 +83,7 @@ Each recipe is one JSON file, `v2/data_engine/faults/<id>.json`. This one remove
 | `report` | 1 to 3 ways a user might describe the problem |
 | `vm` | `base` (no desktop) or `desktop` |
 | `packages` | Debian packages installed before the recipe starts |
+| `restart` | after which parts the VM is really restarted: any of `setup`, `inject` and `fix`, or none |
 | `setup` | commands that build a healthy starting state |
 | `inject` | commands that break it |
 | `symptom` | tests that pass only while the problem is there |
@@ -93,6 +95,8 @@ Each recipe is one JSON file, `v2/data_engine/faults/<id>.json`. This one remove
 Each line runs as root in its own `bash -c`, in order. A list of tests passes when every line in it exits with 0.
 
 **Slots and variants.** `{{folder}}` is a slot, and each row of `variants` gives every slot a value. One recipe therefore makes several cases with different names, paths and ports, so the model can't learn the words by heart. Values may contain only letters, digits and `. _ / @ : -`, and can't start with `-`.
+
+**Restarts.** `"restart": ["setup", "fix"]` proves that a repair lasts: the machine is restarted after the setup and after the fix, before it is tested. Use it when the user would expect the repair to survive a restart, such as a mount or a service. `fix` needs `setup` too, because a healthy machine that doesn't survive a restart would look like a bad fix. Add `inject` only if the problem shows after a restart, and never if it would stop the machine from starting. Leave the list empty if the scene itself can't survive a restart, such as a pretend network.
 
 **How many variants.** A type used for training has 9: eight to train on, and the last one for the second score below. A benchmark type has 3 or 4.
 

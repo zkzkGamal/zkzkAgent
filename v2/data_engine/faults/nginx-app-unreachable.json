@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["nginx", "curl", "python3"],
+  "restart": [],
   "setup": [
     "mkdir -p {{folder}}",
     "echo 'It works' > {{folder}}/index.html",

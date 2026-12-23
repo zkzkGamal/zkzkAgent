@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["iproute2", "python3", "curl"],
+  "restart": [],
   "setup": [
     "ip link add {{nic}} type dummy",
     "ip link set {{nic}} up",

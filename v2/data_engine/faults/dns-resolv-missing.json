@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["dnsmasq-base", "iproute2"],
+  "restart": [],
   "setup": [
     "ip link add office0 type dummy",
     "ip address add {{server}}/32 dev office0",

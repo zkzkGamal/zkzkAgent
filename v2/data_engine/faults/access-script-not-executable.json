@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["util-linux"],
+  "restart": [],
   "setup": [
     "mkdir -p {{folder}}",
     "printf '#!/bin/sh\\necho \"{{word}} done\"\\n' > {{folder}}/{{script}}",
