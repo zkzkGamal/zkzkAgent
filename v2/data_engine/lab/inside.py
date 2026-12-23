@@ -117,6 +117,22 @@ class _Output:
         return self._kept.decode("utf-8", errors="replace")[-MOST_CHARS:]
 
 
+def take_name(name: str = "vm-helper") -> None:
+    """Show under this name in `ps` and `top`, instead of as python3."""
+    with open("/proc/self/comm", "w", encoding="ascii") as comm:
+        comm.write(name)
+
+
+def wait_for(file: str, seconds: float) -> bool:
+    """Wait until `file` is there: this program starts so early that its channel may still be missing."""
+    deadline = time.monotonic() + seconds
+    while not os.path.exists(file):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def serve(serial: str, port: str = PORT) -> None:
     """Say that this machine is ready, then run what the host sends, one line after the other."""
     with open(BOOT_FILE, encoding="utf-8") as boot, open(port, "r+b", buffering=0) as channel:
@@ -142,6 +158,10 @@ def main() -> int:
     serial = lab_serial()
     if serial is None:
         print("vm-helper: this is not a machine of the lab", file=sys.stderr)
+        return 1
+    take_name()
+    if not wait_for(PORT, 60):
+        print("vm-helper: the channel is missing", file=sys.stderr)
         return 1
     serve(serial)
     return 0

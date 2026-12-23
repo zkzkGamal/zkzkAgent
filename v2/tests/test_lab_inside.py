@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -26,6 +27,20 @@ def test_only_the_lab_s_mark_counts(tmp_path):
         serial.write_text(text)
         assert inside.lab_serial(str(serial)) == wanted
     assert inside.lab_serial(str(tmp_path / "missing")) is None
+
+
+def test_it_shows_under_its_own_name():
+    """In `top` it must not look like some unknown Python program."""
+    code = "from data_engine.lab import inside; inside.take_name(); print(open('/proc/self/comm').read(), end='')"
+    ran = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=PROGRAM.parents[2], timeout=10)
+    assert ran.stdout == "vm-helper\n"
+
+
+def test_it_waits_for_its_channel(tmp_path):
+    port = tmp_path / "port"
+    assert not inside.wait_for(str(port), 0.2)
+    threading.Timer(0.3, port.touch).start()
+    assert inside.wait_for(str(port), 5)
 
 
 def test_a_line_runs_in_bash():

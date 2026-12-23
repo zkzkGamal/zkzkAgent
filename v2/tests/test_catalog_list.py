@@ -61,6 +61,7 @@ def test_bad_catalogs_are_rejected(text, message):
 # What single files may import on top of the list below. Anything that can start a program stands here, for all to see.
 EXTRA_IMPORTS = {
     "lab/case.py": {"__future__", "time"},
+    "lab/images.py": {"__future__", "hashlib", "os", "tempfile"},
     # runs lines, but only inside a VM of the lab: it stops on any other machine
     "lab/inside.py": {"__future__", "os", "selectors", "signal", "subprocess", "sys", "threading", "time"},
     # starts QEMU and the tools that make its disks, and nothing else
@@ -91,3 +92,7 @@ def test_data_engine_imports_are_limited():
             assert roots <= allowed | extra, f"{file.name} imports {roots - allowed}"
             if isinstance(node, ast.Name):
                 assert node.id not in {"eval", "exec", "__import__"}, f"{file.name} uses {node.id}"
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "os":
+                assert not node.attr.startswith(("system", "popen", "exec", "spawn", "posix_spawn", "fork")), node.attr
+            if isinstance(node, ast.ImportFrom):
+                assert node.module != "os", f"{file.name}: write os.name, so that this test sees it"
