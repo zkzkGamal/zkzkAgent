@@ -91,6 +91,7 @@ A collector is a fixed look at one part of the system. It takes no arguments. Fo
 
 | Name | Looks at |
 |---|---|
+| `system` | the Linux name and version, kernel, uptime, clock and broken packages |
 | `errors` | errors in the system log since the last boot |
 | `failed_units` | systemd units that failed |
 | `kernel` | recent kernel warnings and errors |
