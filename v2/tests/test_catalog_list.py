@@ -61,6 +61,12 @@ def test_bad_catalogs_are_rejected(text, message):
 # What single files may import on top of the list below. Anything that can start a program stands here, for all to see.
 EXTRA_IMPORTS = {
     "lab/case.py": {"__future__", "time"},
+    # runs lines, but only inside a VM of the lab: it stops on any other machine
+    "lab/inside.py": {"__future__", "os", "selectors", "signal", "subprocess", "sys", "threading", "time"},
+    # starts QEMU and the tools that make its disks, and nothing else
+    "lab/machine.py": {
+        "__future__", "os", "secrets", "selectors", "shutil", "signal", "subprocess", "tempfile", "threading", "time",
+    },
 }
 
 

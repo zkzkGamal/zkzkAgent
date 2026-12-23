@@ -1,0 +1,151 @@
+"""The small program inside a VM of the lab: it runs the lines that the host sends (Phase 4 design §7).
+
+It is copied into the VM as one file and runs there as root, so it imports only
+the standard library. It listens on a private channel of QEMU, needs no network
+and no login, and writes nothing to the log. It refuses to run on any machine
+that doesn't have the lab's serial number, so it can never break a real one.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import selectors
+import signal
+import subprocess  # nosec B404
+import sys
+import threading
+import time
+
+MARK = "linux-ai-"  # how the serial number of every machine of the lab starts
+SERIAL_FILE = "/sys/class/dmi/id/product_serial"
+BOOT_FILE = "/proc/sys/kernel/random/boot_id"
+PORT = "/dev/virtio-ports/linux-ai.lab"
+MOST_CHARS = 4_000  # of a line's output; the end is kept, because that's where the reason stands
+
+ENVIRONMENT = {
+    "HOME": "/root", "USER": "root", "LOGNAME": "root", "SHELL": "/bin/bash", "LANG": "C.UTF-8",
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+}
+
+
+def lab_serial(file: str = SERIAL_FILE) -> str | None:
+    """This machine's serial number if it is one of the lab, else None."""
+    try:
+        with open(file, encoding="utf-8") as text:
+            serial = text.read().strip()
+    except OSError:
+        return None
+    return serial if serial.startswith(MARK) else None
+
+
+def run(line: str, seconds: float) -> dict[str, object]:
+    """Run one line in its own `bash -c`: its exit code, or a note if it takes too long, and the end of its output."""
+    # Running any line that the host sends is the purpose of this program: see main() for where it may.
+    process = subprocess.Popen(  # nosec B603 B607
+        ["bash", "-c", line], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        env=ENVIRONMENT, cwd="/", start_new_session=True,
+    )
+    output = _Output(process.stdout.fileno())
+    ended = os.pidfd_open(process.pid)
+    try:
+        in_time = output.read_until(ended, time.monotonic() + seconds)
+    finally:
+        os.close(ended)
+    if not in_time:
+        os.killpg(process.pid, signal.SIGKILL)
+    code = process.wait()
+    text = output.text()
+    if output.open:  # a program in the background still has it: read on, or that program would hang one day
+        threading.Thread(target=output.read_to_the_end, args=(process,), daemon=True).start()
+    else:
+        process.stdout.close()
+    if not in_time:
+        return {"note": f"no answer after {seconds:g} seconds", "output": text}
+    return {"code": code if code >= 0 else 128 - code, "output": text}  # ended by a signal: as a shell shows it
+
+
+class _Output:
+    """The end of what comes out of a pipe."""
+
+    def __init__(self, pipe: int) -> None:
+        self._pipe = pipe
+        self._kept = bytearray()
+        self.open = True
+        os.set_blocking(pipe, False)
+
+    def read_until(self, ended: int, deadline: float) -> bool:
+        """Read until the process behind `ended` ends, and then what is left. False if the time is up first."""
+        with selectors.DefaultSelector() as selector:
+            selector.register(self._pipe, selectors.EVENT_READ)
+            selector.register(ended, selectors.EVENT_READ)
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return False
+                ready = {key.fd for key, _ in selector.select(left)}
+                if self._pipe in ready:
+                    self._read()
+                    if not self.open:
+                        selector.unregister(self._pipe)
+                if ended in ready:
+                    # What it printed is still in the pipe, and one read takes all that a pipe holds. The second
+                    # one sees whether it's the end. No more: a background program could go on for ever.
+                    self._read()
+                    self._read()
+                    return True
+
+    def _read(self) -> None:
+        """Read once, if there is something to read now."""
+        if not self.open:
+            return
+        try:
+            chunk = os.read(self._pipe, 65_536)
+        except BlockingIOError:
+            return
+        self.open = bool(chunk)
+        self._kept += chunk
+        del self._kept[: -4 * MOST_CHARS]  # a character has at most 4 bytes
+
+    def read_to_the_end(self, process: subprocess.Popen[bytes]) -> None:
+        os.set_blocking(self._pipe, True)
+        while os.read(self._pipe, 65_536):
+            pass
+        process.stdout.close()
+
+    def text(self) -> str:
+        return self._kept.decode("utf-8", errors="replace")[-MOST_CHARS:]
+
+
+def serve(serial: str, port: str = PORT) -> None:
+    """Say that this machine is ready, then run what the host sends, one line after the other."""
+    with open(BOOT_FILE, encoding="utf-8") as boot, open(port, "r+b", buffering=0) as channel:
+        _send(channel, {"ready": serial, "boot": boot.read().strip()})
+        waiting = b""
+        while True:
+            chunk = channel.read(65_536)
+            if not chunk:
+                time.sleep(0.05)  # nobody is there on the other side
+                continue
+            *requests, waiting = (waiting + chunk).split(b"\n")
+            for request in map(json.loads, requests):
+                _send(channel, {"id": request["id"], **run(request["line"], request["seconds"])})
+
+
+def _send(channel, answer: dict[str, object]) -> None:
+    left = memoryview(json.dumps(answer).encode() + b"\n")
+    while left:
+        left = left[channel.write(left):]
+
+
+def main() -> int:
+    serial = lab_serial()
+    if serial is None:
+        print("vm-helper: this is not a machine of the lab", file=sys.stderr)
+        return 1
+    serve(serial)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
