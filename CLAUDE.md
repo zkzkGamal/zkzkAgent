@@ -12,7 +12,7 @@
 | `v2/` | **v2: Linux AI**, this plan | Being built |
 | `shared/` | `zkzk_shared`: code both use. DDD layers (`domain/`, `application/`, `infrastructure/`), standard library only | Grows only when both versions need something |
 | `plan/` | Design, implementation plans, checklist, test plan, diagrams | Tracked in git |
-| `scripts/`, `.github/` | `scripts/check.sh` runs locally what CI runs; `.github/` holds the CI workflow, Dependabot and the hash-locked requirements | Not v1: added in Phase 0 |
+| `scripts/`, `.github/` | `scripts/check.sh` runs locally what CI runs; `scripts/vm-check.sh` tries the observe tools in a fresh Debian 13 VM; `.github/` holds the CI workflow, Dependabot and the hash-locked requirements | Not v1: added in Phase 0 |
 
 - Do not change v1 files except in Phase 9 or when Zkaria asks.
 - Run each test suite from its own place: `python3 -m pytest tests` (v1, repo root), `python3 -m pytest shared/tests`, `python3 -m pytest v2/tests`. Or run everything CI runs with `scripts/check.sh`.
@@ -49,7 +49,7 @@ Observe → Hypothesize → Probe → Snapshot → Fix → Verify
 Fixed → explain each step to the user
 ```
 
-- **Observe:** `journalctl -p err -b`, `systemctl --failed`, `dmesg`, `df -h`, `free -m`, processes, network.
+- **Observe:** eight collectors (`system`, `errors`, `failed_units`, `kernel`, `disk`, `memory`, `processes`, `network`), such as `journalctl -p err -b`, `journalctl -k`, `df -h`. The first look fits in 2,000 characters.
 - **Hypothesize:** ranked likely causes.
 - **Probe:** **read-only** commands only.
 - **Snapshot:** btrfs or Timeshift before any write.
@@ -64,7 +64,7 @@ Fixed → explain each step to the user
 | Writes to system | editing configs, restarting services, chmod | Snapshot first; ask if risky |
 | Dangerous | `rm`, `dd`, `mkfs`, partition tools | Never without explicit user approval |
 
-The tier of a command comes from `zkzk_shared.domain.command_policy`, never from the model.
+The tier of a command comes from `zkzk_shared.domain.command_policy`, never from the model. v2's read-only list is `v2/src/linux_ai/domain/read_only/`, explained in [v2/docs/read-only-commands.md](v2/docs/read-only-commands.md).
 
 ## 5. Data engine (the heart of the project)
 
@@ -79,7 +79,7 @@ The tier of a command comes from `zkzk_shared.domain.command_policy`, never from
 ## 6. Model
 
 - Base: a **small open model, chosen in Phase 6 by measurement** (speed and faults solved on an 8 GB CPU-only laptop). Candidates, all Apache-2.0: **Qwen3.5 2B**, **Granite 4.2 3B**, **Gemma 4 E2B**, **Ministral 3 3B**; baseline **Qwen3 1.7B** (Phase 1 design D1).
-- Method: **QLoRA via Unsloth** on the RTX 5050, or 16-bit LoRA where Unsloth advises it (Qwen3.5). Starting knobs: `r=16`, `max_seq_length=2048`, batch 2, grad accum 4, lr 2e-4, 2 epochs, `adamw_8bit`. On OOM: `max_seq_length=1024` or `r=8`.
+- Method: **QLoRA via Unsloth** on the RTX 5050, or 16-bit LoRA where Unsloth advises it (Qwen3.5). Starting knobs: `r=16`, `max_seq_length=4096` (one whole repair session, [Phase 3 design](plan/2026-12-17-phase-3-observe-tools-design.md) §5), batch 2, grad accum 4, lr 2e-4, 2 epochs, `adamw_8bit`. On OOM: batch 1, `r=8` or `max_seq_length=2048`.
 - **Do not modify the model architecture** (breaks pretrained weights). Tune only: size, quantization, context length, chat template.
 - Output contract: one strict JSON reply per turn (`step`, `why`, then the action), enforced by llama-server's JSON schema. Defined in Phase 1: `v2/docs/tool-schema.md`.
 - Export: **GGUF Q4_K_M**.

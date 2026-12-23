@@ -49,7 +49,7 @@ Done when: every board step maps to a tool, and the parser rejects bad replies.
 
 ---
 
-## Phase 2, Fault catalog: done on the branch, merge pending
+## Phase 2, Fault catalog: done (merged 2026-12-17, pull request #4)
 
 Guide: [v2/docs/fault-catalog.md](../v2/docs/fault-catalog.md) · Branch: `v2-phase-2-fault-catalog`
 
@@ -63,30 +63,36 @@ Build:
 - [x] The list of all 100 fault types, with the split drawn
 - [x] 22 complete fault files, 2 per category (the other 78 are written and tested in Phase 4). None has been run yet
 - [x] Catalog doc in `v2/docs/`
-- [ ] Zkaria: review and merge the pull request
+- [x] Zkaria: review and merge the pull request
 
 Done when: all 100 types are listed and split, and 22 files are written and pass every check.
 
 ---
 
-## NEXT: Phase 3, Observe tools
+## Phase 3, Observe tools: done on the branch, merge pending
+
+Guides: [v2/docs/read-only-commands.md](../v2/docs/read-only-commands.md), [v2/docs/tool-schema.md](../v2/docs/tool-schema.md) · Branch: `v2-phase-3-observe-tools`
 
 Decide first:
-- [ ] Context budget per tool (the model has ~2,048 tokens)
-- [ ] Which commands for each fault category; the read-only rules they need in the policy (subcommands like `systemctl status` vs `systemctl restart`, options like `journalctl --vacuum-size`)
+- [x] Context budget per tool → [Phase 3 design](2026-12-17-phase-3-observe-tools-design.md) O1, §5: 4,096 tokens for a session, 2,000 characters for the first look, 1,000 for each step
+- [x] Which commands for each fault category, and the read-only rules they need → §6 and §8: 8 collectors, 77 programs with exact options
 
 Build:
-- [ ] Write the Phase 3 implementation plan
-- [ ] Read-only collectors with output size limits
-- [ ] v2's read-only policy rules, with tests for the write forms they must reject. Never reuse `V1_POLICY`: its READ_ONLY tier runs `mkdir`, `date -s`/`--set`, `hostname NAME` and `file -C` without asking (Phase 0 final review); v2's list leaves `mkdir` out and rejects the others
+- [x] Write the Phase 3 implementation plan → [2026-12-23-phase-3-observe-tools.md](2026-12-23-phase-3-observe-tools.md)
+- [x] Read-only collectors with output size limits
+- [x] v2's read-only policy rules, with tests for the write forms they must reject. `V1_POLICY` is not reused; `mkdir`, `date -s`, `hostname NAME` and `file -C` are refused
+- [x] `linux-ai observe` and `linux-ai check`
+- [x] `scripts/vm-check.sh`: a real run in a fresh, closed-off Debian 13 VM
+- [ ] Zkaria: review and merge the pull request
 
 Done when: they run on the dev machine and in a VM, and their output fits the budget.
 
-## Phase 4, Fault injection in VMs
+## NEXT: Phase 4, Fault injection in VMs
 
 Decide first:
-- [ ] VM tool: QEMU/KVM + libvirt, Vagrant or Incus
-- [ ] Base image (Debian 13) and how a VM is reset between faults. It needs the standard kernel: the cloud kernel has no Wi-Fi, sound or graphics (Phase 2 design §9)
+- [x] VM tool: QEMU directly (Phase 3 design O8)
+- [x] Base image: Debian 13 `generic`, which has the standard kernel; the cloud kernel has no Wi-Fi, sound or graphics (Phase 2 design §9). Already in `~/.cache/linux-ai`
+- [ ] How a VM is reset between faults, and how the packages a fault needs get into a closed-off VM. A throwaway file on top of the image works (`scripts/vm-check.sh`)
 - [ ] Whether the startup faults are tested with a real restart (slower, but a better test)
 
 Build:
@@ -95,6 +101,9 @@ Build:
 - [ ] Run the 22 written fault files and correct them; `tested` only when every variant behaves as in the Phase 2 design §6
 - [ ] Check in the VM whether `wifi-switched-off` also turns off the pretend router: `nmcli radio wifi off` may block every Wi-Fi card. If so, block only the laptop's card with `rfkill` (Phase 2 final review)
 - [ ] Write and test the other 78. The 19 benchmark types among them need 6 with 4 variants and 13 with 3, so the benchmark has exactly 100 cases
+- [ ] Test the read-only rules of the 17 programs that Debian's image doesn't have: `apache2ctl` `aplay` `crontab` `getfacl` `iw` `lsof` `lsusb` `lvs` `nft` `nginx` `nmcli` `pactl` `pvs` `rfkill` `ufw` `vgs` `wpctl` (Phase 3 Task 10)
+- [ ] Check whether `wpctl` and `pactl` start a stopped sound service, as `resolvectl` did with DNS. If so, take them off the read-only list (Phase 3 final review)
+- [ ] Check that `linux-ai` doesn't hang when a network disk is gone: the safety check follows links before the 10-second limit starts (Phase 3 final review)
 - [ ] Hide the stage props a clever model could notice, such as the fake router's settings or the `dmsetup` table of the dying disk
 
 Done when: every catalog fault reproduces from a clean VM.
@@ -103,6 +112,9 @@ Done when: every catalog fault reproduces from a clean VM.
 
 Decide first:
 - [ ] Who writes the correct traces: scripted, by hand, or a larger local model checked in the VM
+- [ ] Which commands are plain writes (snapshot first) instead of dangerous (always ask). Until then, everything that isn't read-only needs a yes (Phase 3 design §2)
+- [ ] What the loop does when a session is full: text already sent is never edited (Phase 3 design §4)
+- [ ] Whether 2,000 characters are right for the first look, measured on recorded faults
 - [ ] Whether cases get unrelated background noise, and who answers the AI's approval questions in the benchmark (Phase 2 design §2)
 
 Build:
@@ -139,6 +151,7 @@ Decide first:
 Build:
 - [ ] Write the Phase 7 implementation plan
 - [ ] `ai` CLI with the agent loop
+- [ ] A second safety layer: read-only commands also run in a sandbox that can't write (Phase 3 design §10)
 - [ ] The approval screen flags non-ASCII characters in a command before you say yes (lookalikes such as `lѕ`; Phase 1 design D11)
 - [ ] `llama-server` built static, systemd unit on `127.0.0.1:8080`
 - [ ] Debian 13 ISO via live-build, model at `/usr/share/linux-ai/model.gguf`
@@ -163,6 +176,7 @@ Done when: someone else can reproduce the benchmark from the docs.
 
 Decide first:
 - [ ] Who makes the v1 commits (they never get a Claude trailer)
+- [ ] Whether to fix v1's wildcards: `V1_POLICY` expands `*` and `~` even inside quotes, unlike bash, so `grep 'a*' f` runs with file names. Harmless for read-only programs, and v2 expands nothing; fixing it changes v1's results (Phase 3)
 
 Build (commits that touch v1 never mix in v2 changes):
 - [ ] `git mv` every v1 file into `v1/`
