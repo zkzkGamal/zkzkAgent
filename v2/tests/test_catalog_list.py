@@ -69,6 +69,7 @@ EXTRA_IMPORTS = {
     "lab/inside.py": {
         "__future__", "fcntl", "os", "selectors", "signal", "struct", "subprocess", "sys", "termios", "threading", "time",
     },
+    "lab/live.py": {"__future__", "sys", "time"},
     # starts QEMU and the tools that make its disks, and nothing else
     "lab/machine.py": {
         "__future__", "os", "secrets", "selectors", "shutil", "signal", "subprocess", "tempfile", "threading", "time",

@@ -3,6 +3,7 @@
     export PYTHONPATH=src:../shared/src
     python3 -m data_engine.lab build                        # once, needs the internet
     python3 -m data_engine.lab try nginx-missing-semicolon  # every variant twice, each time in a fresh VM
+    python3 -m data_engine.lab try --live --once cron-file-ignored  # watch every line while it runs
     python3 -m data_engine.lab open nginx-missing-semicolon # a root shell in the broken VM, to look around
     python3 -m data_engine.lab selftest                     # does the lab itself work?
 
@@ -29,6 +30,7 @@ from data_engine.catalog import CATEGORIES, Case, CatalogError, cases, parse_cat
 from data_engine.lab import selftest, tested
 from data_engine.lab.case import Failure, MachineError, bring_to, try_case
 from data_engine.lab.images import NAMES, NotBuilt, build, image
+from data_engine.lab.live import BAD, GOOD, TITLE, Live, say
 from data_engine.lab.machine import TOOLS, VM
 from data_engine.lab.runner import SIGNALS, Job, run_all
 from linux_ai.domain.shorten import safe
@@ -58,13 +60,8 @@ class _Recipe:
 
     @property
     def failures(self) -> list[tuple[int, Failure]]:
-        found = []
-        for number, job in sorted(self.jobs, key=lambda one: one[0]):
-            if isinstance(job.result, MachineError):
-                found.append((number, Failure(1, "start", f"the machine failed: {job.result}")))
-            elif isinstance(job.result, Failure):
-                found.append((number, job.result))
-        return found
+        found = [(number, _failure(job)) for number, job in sorted(self.jobs, key=lambda one: one[0])]
+        return [(number, failure) for number, failure in found if failure is not None]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -93,6 +90,7 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--all", action="store_true", help="every recipe")
     command.add_argument("--variant", type=int, metavar="N", help="only this variant")
     command.add_argument("--once", action="store_true", help="run each variant once, for a first look")
+    command.add_argument("--live", action="store_true", help="show every line while it runs, one VM after the other")
     command.add_argument("--record", action="store_true", help="mark each recipe that passed as tested")
     command = commands.add_parser("open", help="a root shell in a VM of one recipe, to look around")
     command.add_argument("ids", nargs=1, metavar="ID", help="a recipe, such as nginx-missing-semicolon")
@@ -118,7 +116,7 @@ def _try(args: argparse.Namespace) -> int:
     _check_computer()
     for recipe in recipes:
         recipe.jobs = [
-            (case.number, Job(images[case.vm], partial(try_case, case)))
+            (case.number, Job(images[case.vm], partial(_try_live if args.live else try_case, case)))
             for _ in range(recipe.times) for case in recipe.cases
         ]
 
@@ -127,7 +125,10 @@ def _try(args: argparse.Namespace) -> int:
         if all(one.over for _, one in recipe.jobs):
             _finished(recipe, args.record)
 
-    _run_all([job for recipe in recipes for _, job in recipe.jobs], done)
+    if args.live:
+        _run_live(recipes, done)
+    else:
+        _run_all([job for recipe in recipes for _, job in recipe.jobs], done)
     failed = [recipe.id for recipe in recipes if recipe.failures]
     if len(recipes) > 1:
         names = f" Failed: {', '.join(failed)}" if failed else ""
@@ -256,6 +257,35 @@ def _run_all(jobs: list[Job], done: Callable[[Job], None]) -> None:
         _progress(f"{over} of {len(jobs)} runs done" if over < len(jobs) else "")
 
     run_all(jobs, _machines(), count)
+
+
+def _run_live(recipes: list[_Recipe], done: Callable[[Job], None]) -> None:
+    """Do one job after the other. Each ends completely before the next begins, so nothing is mixed on the screen."""
+    _machines()  # is there memory for one?
+
+    def show(job: Job) -> None:
+        failure = _failure(job)
+        if failure is None:
+            say("  PASSED", GOOD)
+        else:
+            say(f"  FAILED at step {failure.step}, {failure.moment}: {safe(failure.problem)}", BAD)
+        done(job)
+
+    runs = [(recipe.id, variant, job) for recipe in recipes for variant, job in recipe.jobs]
+    for number, (id, variant, job) in enumerate(runs, start=1):
+        say(f"\n=== run {number} of {len(runs)}: {id}, variant {variant} ===", TITLE)
+        say("  starting a fresh machine ...")
+        run_all([job], 1, show)
+
+
+def _try_live(case: Case, vm: VM) -> Failure | None:
+    live = Live(vm)
+    return try_case(case, live, on_step=live.step)
+
+
+def _failure(job: Job) -> Failure | None:
+    """What went wrong in a run of `try`, also if the machine itself failed."""
+    return Failure(1, "start", f"the machine failed: {job.result}") if isinstance(job.result, MachineError) else job.result
 
 
 def _finished(recipe: _Recipe, record: bool) -> None:

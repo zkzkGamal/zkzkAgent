@@ -57,12 +57,17 @@ class _Failed(Exception):
 
 def try_case(
     case: Case, machine: Machine, clock: Callable[[], float] = time.monotonic, line_seconds: float = LINE_SECONDS,
+    on_step: Callable[[int, str], None] = lambda step, moment: None,
 ) -> Failure | None:
-    """Follow the recipe on a fresh machine. None if everything is as the recipe promises."""
+    """Follow the recipe on a fresh machine. None if everything is as the recipe promises.
+
+    `on_step` is told about each step before it begins.
+    """
     attempt = _Attempt(case, machine, clock, line_seconds)
     step, moment = 0, ""
     try:
         for step, (moment, action) in enumerate(attempt.steps(), start=1):
+            on_step(step, moment)
             action()
     except _Failed as failed:
         return Failure(step, moment, failed.problem, failed.line, failed.result)

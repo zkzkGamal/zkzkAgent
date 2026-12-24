@@ -185,6 +185,53 @@ def test_what_is_tried(data, capsys, words, ids):
     assert sorted(re.findall(r"^(\S+)   3 variants", printed, re.MULTILINE)) == ids
 
 
+def test_live_shows_one_run_after_the_other(data, capsys, monkeypatch):
+    monkeypatch.setattr(lab.sys.stderr, "isatty", lambda: True)
+    assert lab.main(["try", "web-gone", "ssh-gone", "--once", "--live"]) == 0
+    assert PretendVM.most == 1 and len(PretendVM.started) == 6
+    printed = capsys.readouterr()
+    lines = printed.out.splitlines()
+    assert [line for line in lines if line.startswith("=== ")] == [
+        f"=== run {number} of 6: {id}, variant {variant} ==="
+        for number, (id, variant) in enumerate([(id, variant) for id in ("web-gone", "ssh-gone") for variant in (1, 2, 3)], 1)
+    ]
+    assert lines.count("  PASSED") == 6 and lines.count("  step 7, repaired machine") == 6 and "    $ unset site" in lines
+    report = next(number for number, line in enumerate(lines) if line.startswith("web-gone   3 variants   3 of 3 runs passed"))
+    assert report < lines.index("=== run 4 of 6: ssh-gone, variant 1 ===")  # in order, nothing is mixed
+    assert "runs done" not in printed.err  # the counter would stand in the middle of it
+
+
+def test_live_shows_a_failure_and_records_only_what_passed(data, capsys):
+    assert lab.main(["try", "web-bad", "web-gone", "--live", "--record"]) == 1
+    printed = capsys.readouterr().out
+    assert printed.count("  FAILED at step 3, healthy machine: line 2 of keep ended with 3\n") == 2
+    assert "web-bad   variant 2   FAILED at step 3, healthy machine (2 of 2 runs)\n" in printed  # the normal report too
+    assert recorded(data) == ["web-gone"]
+
+
+def test_live_shows_a_machine_that_does_not_start(data, capsys, monkeypatch):
+    def broken(vm):
+        raise MachineError("it did not start within 120 seconds")
+
+    monkeypatch.setattr(PretendVM, "__enter__", broken)
+    assert lab.main(["try", "web-gone", "--variant", "1", "--once", "--live"]) == 1
+    assert "  FAILED at step 1, start: the machine failed: it did not start within 120 seconds\n" in capsys.readouterr().out
+
+
+def test_ctrl_c_stops_a_live_run(data, capsys, monkeypatch):
+    def run(vm, line, seconds):
+        vm.ended = threading.Event()
+        os.kill(os.getpid(), signal.SIGINT)
+        assert vm.ended.wait(5), "nobody stopped this machine"
+        raise MachineError("it ended")
+
+    monkeypatch.setattr(PretendVM, "run", run)
+    monkeypatch.setattr(runner, "stop_all", lambda: [vm.ended.set() for vm in PretendVM.started])
+    assert lab.main(["try", "web-gone", "--live"]) == 130
+    assert len(PretendVM.started) == 1 and not PretendVM.started[0].on
+    assert capsys.readouterr().err.endswith("lab: stopped, and every machine is deleted\n")
+
+
 def test_all_and_the_summary(data, capsys):
     (data / "faults" / "time-screen.json").write_text(recipe("time-screen"))
     assert lab.main(["try", "--all", "--once"]) == 1
@@ -242,9 +289,10 @@ def test_how_many_at_once(data, monkeypatch, memory, machines):
     assert PretendVM.most == machines and len(PretendVM.started) == 6
 
 
-def test_too_little_memory(data, capsys):
+@pytest.mark.parametrize("words", [["try", "web-gone"], ["try", "web-gone", "--live"]])
+def test_too_little_memory(data, capsys, words):
     (data / "meminfo").write_text("MemFree: 8000000 kB\nMemAvailable: 900000 kB\n")
-    assert lab.main(["try", "web-gone"]) == 2
+    assert lab.main(words) == 2
     assert "less than 1 GB of memory is free" in capsys.readouterr().err and PretendVM.started == []
 
 
