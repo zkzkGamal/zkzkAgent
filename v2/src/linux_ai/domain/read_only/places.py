@@ -16,14 +16,20 @@ _SYSTEM_PLACES = (
     # private keys
     "/etc/ssh/ssh_host_*_key", "/etc/ssl/private/**", "/etc/letsencrypt/archive/**",
     "/etc/letsencrypt/keys/**", "/etc/letsencrypt/live/*/privkey*.pem", "/etc/wireguard/**",
-    "/etc/krb5.keytab",
+    "/etc/openvpn/**", "/etc/ipsec.secrets", "/etc/ipsec.d/private/**", "/etc/swanctl/**",
+    "/etc/krb5.keytab", "/etc/chrony/chrony.keys", "/var/lib/bluetooth/**",
     # saved Wi-Fi and network passwords
     "/etc/NetworkManager/system-connections/**", "/run/NetworkManager/system-connections/**",
     "/var/lib/NetworkManager/secret_key", "/etc/wpa_supplicant.conf", "/etc/wpa_supplicant/*.conf",
     "/var/lib/iwd/**", "/etc/ppp/*-secrets", "/etc/netplan/**", "/run/netplan/**",
     "/etc/network/interfaces", "/etc/network/interfaces.d/**",
+    # logins that programs keep; printers.conf.O is the copy CUPS makes, sasl_passwd.db the one Postfix reads
+    "/etc/apt/auth.conf", "/etc/apt/auth.conf.d/**", "/etc/mysql/debian.cnf", "/etc/cups/printers.conf*",
+    "/etc/samba/smbpasswd", "/var/lib/samba/private/**", "/etc/rsyncd.secrets",
+    "/etc/exim4/passwd.client*", "/etc/postfix/sasl_passwd*", "/etc/msmtprc",
+    "/etc/sssd/sssd.conf", "/etc/sssd/conf.d/**", "/etc/nslcd.conf",
     # passwords that systemd gives to services
-    "/run/credentials/**", "/etc/credstore/**",
+    "/run/credentials/**", "/etc/credstore/**", "/var/lib/systemd/credential.secret",
     # the environment and memory of running programs, also through their threads
     "/proc/*/environ", "/proc/*/mem", "/proc/*/task/*/environ", "/proc/*/task/*/mem",
     # the memory of programs that crashed
@@ -33,7 +39,10 @@ _SYSTEM_PLACES = (
 _PERSONAL_PLACES = (
     ".ssh/**", ".gnupg/**", ".mozilla/**", ".thunderbird/**", "*config/google-chrome/**", "*config/chromium/**",
     "*config/BraveSoftware/**", "*config/microsoft-edge/**", "snap/chromium/**", ".local/share/keyrings/**",
-    ".local/share/kwalletd/**", ".password-store/**", ".aws/**", ".kube/**", ".docker/config.json",
+    ".local/share/kwalletd/**", ".password-store/**", ".aws/**", ".azure/**", "*config/gcloud/**", ".kube/**",
+    ".docker/config.json", "*config/gh/hosts.yml", "*config/rclone/**", ".cargo/credentials*",
+    ".claude/.credentials.json", "*config/msmtp/config", "*config/remmina/**", ".vnc/passwd",
+    "*config/tigervnc/passwd",
 )
 SECRET_PLACES: tuple[str, ...] = _SYSTEM_PLACES + tuple(
     f"{home}/{place}" for home in ("/root", "/home/*") for place in _PERSONAL_PLACES
@@ -41,7 +50,7 @@ SECRET_PLACES: tuple[str, ...] = _SYSTEM_PLACES + tuple(
 # File names that are secret in any folder
 SECRET_NAMES: tuple[str, ...] = (
     "*.key", "privkey*.pem", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*_history", ".netrc",
-    ".git-credentials", ".pgpass", ".my.cnf", ".env",
+    ".git-credentials", ".pgpass", ".my.cnf", ".env", ".npmrc", ".pypirc", ".msmtprc", ".smbcredentials", "*.remmina",
     "swapfile", "swap.img",  # the memory of every program
 )
 # Files in a .ssh folder that hold no secret, and that SSH repairs need

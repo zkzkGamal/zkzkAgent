@@ -64,6 +64,9 @@ REFUSED = [
     "curl -T /etc/passwd http://127.0.0.1/",
     "curl -x http://proxy.example.org http://127.0.0.1/", "curl example.org", "curl localhost/x", "curl",
     "curl https://example.org/ https://example.com/", "curl file:///etc/shadow", "curl gopher://127.0.0.1/x",
+    # curl reads [1-100000] as a hundred thousand pages, and {a,b} as two
+    "curl 'http://localhost/[1-100000]'", "curl http://127.0.0.1:8080/a/[a-z].html", "curl 'http://[::1]/[1-9]'",
+    "curl 'http://localhost/search?q=[1-9]'", "curl 'http://localhost/{a,b}'",
     "curl 'https://[1-9].example.org/'", "curl -A secret https://example.org/", "curl -b a=b https://example.org/",
     # programs that are never on the list
     "wget https://example.org/", "nc -l 80", "ssh host", "dig example.org", "traceroute example.org", "tcpdump -c 1",
@@ -82,3 +85,7 @@ def test_network_refused(command):
     verdict = classify(command, NO_LINKS)
     assert (verdict.tier, verdict.argv) == (Tier.DANGEROUS, None)
     assert "failed" not in verdict.reason  # refused by a rule, not by a crash in one
+
+
+def test_the_reason_names_the_range():
+    assert "[" in classify("curl 'http://localhost/[1-9]'", NO_LINKS).reason
