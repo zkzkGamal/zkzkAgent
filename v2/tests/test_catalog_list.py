@@ -60,6 +60,9 @@ def test_bad_catalogs_are_rejected(text, message):
 
 # What single files may import on top of the list below. Anything that can start a program stands here, for all to see.
 EXTRA_IMPORTS = {
+    "lab/__main__.py": {
+        "__future__", "argparse", "concurrent", "contextlib", "shutil", "signal", "sys", "tempfile", "threading", "time",
+    },
     "lab/case.py": {"__future__", "time"},
     "lab/images.py": {"__future__", "hashlib", "os", "tempfile"},
     # runs lines, but only inside a VM of the lab: it stops on any other machine
@@ -68,6 +71,7 @@ EXTRA_IMPORTS = {
     "lab/machine.py": {
         "__future__", "os", "secrets", "selectors", "shutil", "signal", "subprocess", "tempfile", "threading", "time",
     },
+    "lab/tested.py": {"__future__", "hashlib"},
 }
 
 
