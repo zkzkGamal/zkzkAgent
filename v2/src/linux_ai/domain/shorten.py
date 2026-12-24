@@ -11,6 +11,8 @@ import enum
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
+from itertools import islice
 
 from linux_ai.domain.reply import has_hidden
 
@@ -71,9 +73,16 @@ _NUMBER = re.compile(r"0x[0-9a-fA-F]+|\b(?=[a-f]*[0-9])[0-9a-f]{8,}\b|[0-9]+")
 
 # What a joined line names besides its first line: devices, files and services (sda2, eth1, php8.2-fpm.service),
 # IP addresses and USB ports. Not plain numbers, sizes and ids, which differ in every line and say little.
+# A program can write any line, so none of these patterns may become slow on a long word.
 _WORD = re.compile(r"[\w.:@/+-]+")
-_NAME = re.compile(r"[A-Za-z_/].*|[0-9]{1,3}(\.[0-9]{1,3}){3}([:/][0-9]+)?|[0-9]{1,2}-[0-9]{1,2}(\.[0-9]{1,2})*")
-_ID = re.compile(r"(?=[a-f]*[0-9])[0-9a-f]{8,}")
+_NAME = re.compile(
+    r"[A-Za-z_/].*"
+    r"|[0-9]{1,3}(\.[0-9]{1,3}){3}([:/][0-9]+)?"
+    r"|[0-9]{1,2}-[0-9]{1,2}(\.[0-9]{1,2})*"
+    r"|(?=.{1,40}::|([0-9a-fA-F]{1,4}:){7})[0-9][0-9a-fA-F:.]{2,45}(/[0-9]{1,3})?"  # 2001:db8::1, not 10:00:01
+)
+_ID = re.compile(r"(?<![0-9a-f])(?=[a-f]*[0-9])[0-9a-f]{8,}")
+_ONLY_ID = re.compile(r"[0-9a-f-]+")
 _MOST_NAMES = 3
 _LONGEST_NAME = 40
 
@@ -87,6 +96,20 @@ class _Repeats:
     count: int = 0
     others: dict[str, None] = field(default_factory=dict)  # the names that the first line doesn't have, in order
 
+    def add(self, line: str, said: str) -> None:
+        self.last = line
+        self.count += 1
+        if said != self._first_said:
+            self.others.update((name, None) for name in _names(said) if name not in self._first_names)
+
+    @cached_property
+    def _first_said(self) -> str:
+        return _said(self.first)
+
+    @cached_property
+    def _first_names(self) -> set[str]:
+        return set(_names(self._first_said))
+
     def text(self) -> str:
         if self.count == 1:
             return self.first
@@ -99,7 +122,8 @@ class _Repeats:
         return f"{self.first} ({', '.join(about)})"
 
     def _others(self) -> str:
-        shown = [name for name in self.others if len(name) <= _LONGEST_NAME][:_MOST_NAMES]
+        short = (name for name in self.others if len(name) <= _LONGEST_NAME and not _ID.search(name))
+        shown = list(islice(short, _MOST_NAMES))
         more = len(self.others) - len(shown)
         return " and ".join(part for part in (", ".join(shown), f"{more} more" if more else "") if part)
 
@@ -111,12 +135,7 @@ def group_repeats(text: str) -> str:
         if not line.strip():
             continue
         said = _said(line)
-        group = groups.setdefault(_NUMBER.sub("N", said), _Repeats(line, line))
-        group.last = line
-        group.count += 1
-        if said != _said(group.first):
-            known = _names(_said(group.first))
-            group.others.update((name, None) for name in _names(said) if name not in known)
+        groups.setdefault(_NUMBER.sub("N", said), _Repeats(line, line)).add(line, said)
     return "\n".join(group.text() for group in groups.values())
 
 
@@ -128,7 +147,7 @@ def _said(line: str) -> str:
 
 def _names(said: str) -> list[str]:
     words = (word.rstrip(".:-") for word in _WORD.findall(said))
-    return [word for word in words if _NAME.fullmatch(word) and not _ID.search(word)]
+    return [word for word in words if _NAME.fullmatch(word) and not (_ONLY_ID.fullmatch(word) and _ID.search(word))]
 
 
 # A line of the kernel, in the journal or in /var/log/kern.log: the time, perhaps the machine, perhaps its own clock

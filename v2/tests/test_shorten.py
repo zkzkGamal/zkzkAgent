@@ -2,6 +2,7 @@
 
 import random
 import re
+import time
 
 import pytest
 
@@ -73,6 +74,13 @@ def test_other_time_formats_and_ids_are_grouped():
     (["sda1 full", "sda2 full", "sda3 full", "sda4 full"], "sda2, sda3, sda4"),
     (["sda1 full", "sda2 full", "sda3 full", "sda4 full", "sda5 full", "sda6 full"], "sda2, sda3, sda4 and 2 more"),
     ([f"/srv/{'x' * 60}/1 full", f"/srv/{'x' * 60}/2 full"], "1 more"),  # too long to show
+    (["no route to 2001:db8::1", "no route to 2001:db8::2"], "2001:db8::2"),
+    (["from 2001:db8:0:1:1:1:1:1/64", "from 2001:db8:0:1:1:1:1:9/64"], "2001:db8:0:1:1:1:1:9/64"),
+    # A name with an id or a date in it is only counted: often it is another one in every line
+    (["enx001122334455: link is down", "enx001122334466: link is down"], "1 more"),
+    (["backup-20261201.tar is broken", "backup-20261202.tar is broken"], "1 more"),
+    (["run-r3fa94b2c11.scope failed", "run-r3fa94b2c12.scope failed", "run-r3fa94b2c13.scope failed"], "2 more"),
+    (["sda1 of vg-3fa94b2c11 full", "sda2 of vg-3fa94b2c12 full"], "sda2 and 1 more"),
 ])
 def test_a_joined_line_names_the_other_devices_and_addresses(words, also):
     # without this, the line says that sda1 has every error, and sda2 is never seen
@@ -83,11 +91,25 @@ def test_a_joined_line_names_the_other_devices_and_addresses(words, also):
 
 @pytest.mark.parametrize("text", [
     "app[{n}]: retry {n}", "took {n}ms", "sector {n}, {n}.5MB left", "at 0xffff8{n}", "id 3fa94b{n}c",
-    "pid={n} uid={n}", "run-r3fa94b2c{n}.scope", "[{n}.104] slow", "on 2026-12-{n} at 10:00:{n}",
+    "pid={n} uid={n}", "id fa94b2c{n}", "[{n}.104] slow", "on 2026-12-{n} at 10:00:{n}",
+    "uuid fa94b2c1-77aa-4b2c-8f01-3fa94b2c01{n}",
 ])
 def test_a_joined_line_does_not_name_plain_numbers_and_ids(text):
     log = "\n".join(f"Dec 17 10:00:01 x: {text.format(n=n)}" for n in (11, 12, 13))
     assert group_repeats(log).endswith("(3 times, last 10:00:01)")
+
+
+@pytest.mark.parametrize("lines", [
+    ["a" * 24_000 + " 1", "a" * 24_000 + " 2"],
+    ["x " + "1" * 100_000, *["x 1"] * 6_000],
+    [" ".join(f"sd{letter}{n}" for n in range(3_000) for letter in "abc") + f" sdd{last}" for last in range(8)],
+    ["1" + ":" * 24_000 + "x 1", "1" + ":" * 24_000 + "x 2"],
+], ids=["one long word", "a long first line", "many names", "almost an address"])
+def test_no_log_makes_it_slow(lines):
+    """Any program can write such lines, and nothing stops the shortening after a time."""
+    start = time.monotonic()
+    shorten("\n".join(f"Dec 17 10:00:01 app: {line}" for line in lines), Kind.LOG, STEP_CHARS)
+    assert time.monotonic() - start < 2  # it takes about a tenth of a second
 
 
 def test_names_without_a_time():
