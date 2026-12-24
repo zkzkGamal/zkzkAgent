@@ -13,8 +13,8 @@ from linux_ai.application.ports import Shell
 from linux_ai.domain.read_only import classify
 from linux_ai.domain.reply import COLLECTORS
 from linux_ai.domain.shorten import FIRST_LOOK_CHARS, STEP_CHARS
+from linux_ai.infrastructure.paths import TimedPaths
 from linux_ai.infrastructure.shell import LocalShell
-from zkzk_shared.infrastructure.command_gate import LocalPaths
 
 DESCRIPTION = "A small local AI that finds and fixes problems on your Linux machine and explains each step."
 COMMAND_NAMES = ("ai", "linux-ai")  # both installed by pyproject.toml, same program
@@ -70,7 +70,7 @@ def _observe(shell: Shell, names: list[str]) -> int:
 
 
 def _check(command: str) -> int:
-    verdict = classify(command, LocalPaths(cwd="/"))  # commands run in /
+    verdict = classify(command, TimedPaths())
     _print(f"{verdict.tier.value}: {verdict.reason}")
     if verdict.argv is not None:
         _print(f"It would run exactly this: {shlex.join(verdict.argv)}")

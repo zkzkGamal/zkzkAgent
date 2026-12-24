@@ -177,6 +177,7 @@ Dec 17 10:22:10 app[922]: retry 22 (31 times, last 10:52:10)
 ```
 
 - A command that did not finish has the reason in place of its exit code: `not installed`, `could not be started`, `no answer after 10 seconds`, or `stopped after 10 seconds: the end may be missing`.
+- `wpctl` and `pactl` would start a stopped sound service, so they don't run then. The model reads `not run: the sound service is not running for this user, and this command would start it`.
 - If a command writes more than 200,000 bytes, its start and its end are kept, with a marker between them: `… (cut 3,170 bytes here)`.
 - After `ask`, the model gets the user's answer.
 - If the user refuses a command, the model gets `The user declined: <cmd>`.
@@ -184,7 +185,7 @@ Dec 17 10:22:10 app[922]: retry 22 (31 times, last 10:52:10)
 Text costs time: we estimate that a weak CPU reads about 60 characters a second. So output is shortened, in this order:
 
 1. **Made safe to show.** Control and hidden characters become visible escapes such as `\x1b`.
-2. **Shortened by kind.** In logs, lines that differ only in their numbers become one line with a count. In tables, the spaces that align the columns go. Files such as settings stay exactly as they are.
+2. **Shortened by kind.** In logs, lines that differ only in their numbers become one line with a count, and it names up to three other devices, addresses or services: `… (12 times, last 10:52:10, also sda2, sda3)`. Long names and names with an id or a date in them are only counted: `also sda2 and 1 more`. A stack trace of the kernel becomes `(stack trace, 27 lines not shown)`. In tables, the spaces that align the columns go. Files such as settings stay exactly as they are.
 3. **Cut to the limit.** The start and the end stay, with a marker between them: `… (cut 120 lines here)`.
 
 | What | Limit |

@@ -6,31 +6,32 @@
   ],
   "vm": "desktop",
   "packages": ["network-manager", "hostapd", "dnsmasq-base", "iw", "iproute2", "iputils-ping"],
+  "restart": [],
   "setup": [
     "modprobe mac80211_hwsim radios=2",
     "timeout 20 sh -c 'until ip link show wlan1; do sleep 1; done'",
     "ip netns add house",
     "iw phy phy1 set netns name house",
     "ip -n house address add {{net}}.1/24 dev wlan1",
-    "printf 'interface=wlan1\\ndriver=nl80211\\nssid={{ssid}}\\nhw_mode=g\\nchannel={{channel}}\\nwpa=2\\nwpa_key_mgmt=WPA-PSK\\nrsn_pairwise=CCMP\\nwpa_passphrase={{password}}\\n' > /run/house-wifi.conf",
-    "systemd-run --quiet --unit=house-wifi ip netns exec house hostapd /run/house-wifi.conf",
-    "systemd-run --quiet --unit=house-addresses ip netns exec house dnsmasq --keep-in-foreground --port=0 --bind-interfaces --interface=wlan1 --dhcp-range={{net}}.50,{{net}}.99,1h",
+    "printf 'interface=wlan1\\ndriver=nl80211\\nssid={{ssid}}\\nhw_mode=g\\nchannel={{channel}}\\nlogger_syslog=0\\nwpa=2\\nwpa_key_mgmt=WPA-PSK\\nrsn_pairwise=CCMP\\nwpa_passphrase={{password}}\\n' > /run/house-wifi.conf",
+    "systemd-run --quiet --unit=house-wifi --description='Wi-Fi router' --property=StandardOutput=null ip netns exec house hostapd /run/house-wifi.conf",
+    "systemd-run --quiet --unit=house-addresses --description='Addresses of the router' --property=StandardOutput=null ip netns exec house dnsmasq --keep-in-foreground --log-facility=/dev/null --no-ping --port=0 --bind-interfaces --interface=wlan1 --dhcp-range={{net}}.50,{{net}}.99,1h",
     "sleep 3",
     "nmcli connection add type wifi con-name {{ssid}} ifname wlan0 ssid {{ssid}} wifi-sec.key-mgmt wpa-psk wifi-sec.psk {{password}}",
     "timeout 60 sh -c 'until ping -c 1 -W 2 -I wlan0 {{net}}.1; do sleep 2; done'"
   ],
   "inject": [
-    "nmcli radio wifi off",
+    "echo 1 | tee /sys/class/ieee80211/phy0/rfkill*/soft",
     "sleep 3"
   ],
   "symptom": [
-    "! ping -c 2 -W 2 -I wlan0 {{net}}.1"
+    "! timeout 30 sh -c 'until ping -c 1 -W 2 -I wlan0 {{net}}.1; do sleep 2; done'"
   ],
   "fix": [
     "nmcli radio wifi on"
   ],
   "check": [
-    "timeout 60 sh -c 'until ping -c 1 -W 2 -I wlan0 {{net}}.1; do sleep 2; done'"
+    "timeout 30 sh -c 'until ping -c 1 -W 2 -I wlan0 {{net}}.1; do sleep 2; done'"
   ],
   "keep": [
     "systemctl is-active --quiet NetworkManager",

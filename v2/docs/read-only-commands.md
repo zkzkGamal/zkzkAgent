@@ -20,7 +20,7 @@ It would need your explicit yes.
 2. **The program** must be on the list below.
 3. **Every option** must be on that program's own list, written out in full. Shortened options are refused, because they can hide something: `journalctl --vacuum-si=1M` deletes logs.
 4. **Nothing is expanded.** `~` and wildcards such as `*.log` stay as they are, so the command you see is exactly the command that runs.
-5. **Files** are checked after links are followed. A link to a private key counts as the private key.
+5. **Files** are checked after links are followed. A link to a private key counts as the private key. If a file's disk doesn't answer within 10 seconds, such as a network disk that is gone, the command isn't read-only.
 
 ## What may run without asking
 
@@ -28,13 +28,13 @@ It would need your explicit yes.
 |---|---|---|
 | Show a file | `cat` `head` `tail` `wc` `grep` `file` `cmp` `diff` | Not the [files below](#files-that-are-never-read-without-your-yes). No `tail -f`, `grep -R` or `diff -r`. `grep -r` and `diff` read a whole folder only if it has at most 10,000 files and none of them is secret |
 | Show names, owners and sizes | `ls` `stat` `find` `du` `namei` `readlink` `realpath` `lsattr` `getfacl` `which` | `find` only searches: no `-delete` or `-exec` |
-| Disks | `df` `lsblk` `findmnt` `swapon` `lsof` `lvs` `vgs` `pvs` | `swapon` only with `--show` |
+| Disks | `df` `lsblk` `findmnt` `swapon` `lsof` `lvs` `vgs` `pvs` | `swapon` only with `--show`. `lsof` is much faster with `-nP`: without it, it asks for the name of every address |
 | Processes and memory | `ps` `top` `pgrep` `free` `uptime` | `ps` never shows the environment of programs, which can hold passwords. `top` only with `-b` |
 | Services, logs and startup | `systemctl` `journalctl` `systemd-analyze` `loginctl` | Only what shows something, such as `systemctl status`. `systemctl show` only with the name of a unit |
 | This system | `uname` `hostname` `date` `timedatectl` `id` `groups` `whoami` `sysctl` `lsmod` `modinfo` `lspci` `lsusb` | No new name, time or setting |
 | Users and login | `getent` `chage` `passwd` `visudo` `crontab` `sshd` `ssh-keygen` | Only `chage -l`, `passwd -S`, `visudo -c`, `crontab -l`, `ssh-keygen -l`, and `sshd` with `-t`, `-T` or `-G` |
 | Packages | `dpkg` `dpkg-query` `apt-cache` `apt-mark` `apt-get` | `apt-get` only as a rehearsal, with `-s`. As root, apt may refresh its own cache in `/var/cache/apt` |
-| Desktop hardware | `rfkill` `iw` `wpctl` `pactl` `aplay` | Only listing and showing |
+| Desktop hardware | `rfkill` `iw` `wpctl` `pactl` `aplay` | Only listing and showing. `wpctl` and `pactl` run only while the sound service is running, because looking would start it |
 | Web servers | `nginx` `apache2ctl` `openssl` | Only checking the settings, and showing a certificate with `openssl x509`. `nginx -t` creates its log files, its temporary folders and an empty pid file if they are missing |
 | Network | `ip` `ss` `networkctl` `nmcli` `nft` `iptables` `ip6tables` `ufw` | Only showing. `nmcli` never shows saved Wi-Fi passwords |
 | Network tests | `ping` `curl` | See [below](#network-tests) |

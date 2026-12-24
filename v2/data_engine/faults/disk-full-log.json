@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["e2fsprogs"],
+  "restart": [],
   "setup": [
     "truncate -s 200M /var/lib/{{app}}.img",
     "mkfs.ext4 -q -m 0 /var/lib/{{app}}.img",

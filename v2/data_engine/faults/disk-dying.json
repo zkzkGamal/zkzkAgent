@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["dmsetup", "e2fsprogs"],
+  "restart": [],
   "setup": [
     "truncate -s 64M /var/lib/{{disk}}.img",
     "printf '0 131072 linear %s 0\\n' \"$(losetup --find --show /var/lib/{{disk}}.img)\" | dmsetup create {{disk}}",

@@ -6,9 +6,10 @@
   ],
   "vm": "base",
   "packages": ["iproute2", "python3", "curl"],
+  "restart": ["setup", "inject", "fix"],
   "setup": [
-    "ip link add {{nic}} type dummy",
-    "ip link set {{nic}} up",
+    "printf '[NetDev]\\nName={{nic}}\\nKind=dummy\\n' > /etc/systemd/network/{{nic}}.netdev",
+    "networkctl reload",
     "mkdir -p /srv/{{app}}",
     "echo 'It works' > /srv/{{app}}/index.html",
     "printf '[Unit]\\nDescription=Wait for the network card\\n[Service]\\nType=oneshot\\nRemainAfterExit=yes\\nTimeoutStartSec={{seconds}}\\nExecStart=/bin/sh -c \"until ip link show {{nic}}; do sleep 2; done\"\\n' > /etc/systemd/system/{{helper}}.service",
@@ -17,14 +18,10 @@
     "systemctl enable --now {{app}}"
   ],
   "inject": [
-    "systemctl stop {{app}} {{helper}}",
-    "sed -i 's/link show {{nic}};/link show {{old}};/' /etc/systemd/system/{{helper}}.service",
-    "systemctl daemon-reload",
-    "systemctl start --no-block {{app}}",
-    "sleep 3"
+    "sed -i 's/link show {{nic}};/link show {{old}};/' /etc/systemd/system/{{helper}}.service"
   ],
   "symptom": [
-    "! curl -sf -o /dev/null --max-time 10 http://127.0.0.1:{{port}}/"
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/"
   ],
   "fix": [
     "sed -i 's/link show {{old}};/link show {{nic}};/' /etc/systemd/system/{{helper}}.service",
@@ -32,8 +29,8 @@
     "systemctl restart {{helper}} {{app}}"
   ],
   "check": [
-    "timeout 60 systemctl restart {{app}}",
-    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
+    "timeout 20 systemctl restart {{app}}",
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
   ],
   "keep": [
     "test -s /srv/{{app}}/index.html",

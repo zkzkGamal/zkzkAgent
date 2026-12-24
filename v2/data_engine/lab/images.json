@@ -1,0 +1,29 @@
+{
+  "debian": {
+    "build": "20261217-2695",
+    "file": "debian-13-generic-amd64.qcow2",
+    "address": "https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2",
+    "sha512": "9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96"
+  },
+  "packages": {
+    "debian": {
+      "fixed": "http://snapshot.debian.org/archive/debian/20261217T214141Z",
+      "normal": "http://deb.debian.org/debian",
+      "suites": [
+        "trixie",
+        "trixie-updates"
+      ]
+    },
+    "debian-security": {
+      "fixed": "http://snapshot.debian.org/archive/debian-security/20261217T215932Z",
+      "normal": "http://security.debian.org/debian-security",
+      "suites": [
+        "trixie-security"
+      ]
+    }
+  },
+  "sizes": {
+    "base": "4G",
+    "desktop": "6G"
+  }
+}

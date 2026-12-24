@@ -43,6 +43,7 @@ _CHOICES = {
 # trained on: it is for the familiar score.
 VARIANTS: Mapping[str, tuple[int, ...]] = MappingProxyType({"train": (9,), "benchmark": (3, 4)})
 _VMS = ("base", "desktop")
+_RESTARTS = ("setup", "inject", "fix")  # the parts that a real restart may follow (Phase 4 design §6)
 _COMMANDS = ("setup", "inject", "symptom", "fix", "check", "keep")
 _LISTS = ("report", "packages", *_COMMANDS)
 _SLOT = re.compile(r"\{\{([a-z][a-z0-9_]*)\}\}")
@@ -74,6 +75,7 @@ class Fault:
     report: tuple[str, ...]
     vm: str
     packages: tuple[str, ...]
+    restart: tuple[str, ...]
     setup: tuple[str, ...]
     inject: tuple[str, ...]
     symptom: tuple[str, ...]
@@ -93,6 +95,7 @@ class Case:
     report: tuple[str, ...]
     vm: str
     packages: tuple[str, ...]
+    restart: tuple[str, ...]
     setup: tuple[str, ...]
     inject: tuple[str, ...]
     symptom: tuple[str, ...]
@@ -150,7 +153,9 @@ def parse_fault(text: str) -> Fault:
         raise CatalogError("report must have 1 to 3 items")
     if not lists["keep"]:
         raise CatalogError("keep must have at least 1 item")
-    return Fault(id=entry["id"], vm=entry["vm"], variants=_variants(entry["variants"]), **lists)
+    return Fault(
+        id=entry["id"], vm=entry["vm"], restart=_restart(entry["restart"]), variants=_variants(entry["variants"]), **lists
+    )
 
 
 def cases(fault_type: FaultType, fault: Fault) -> tuple[Case, ...]:
@@ -173,6 +178,16 @@ def _texts(name: str, value: Any) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _restart(value: Any) -> tuple[str, ...]:
+    parts = _texts("restart", value)
+    for part in parts:
+        if part not in _RESTARTS:
+            raise CatalogError(f"unknown restart: {part}")
+    if "fix" in parts and "setup" not in parts:  # or a scene that can't survive a restart would look like a bad fix
+        raise CatalogError("restart: fix needs setup")
+    return parts
+
+
 def _variants(value: Any) -> tuple[Mapping[str, str], ...]:
     if not isinstance(value, list) or not value:
         raise CatalogError("variants must have at least 1 item")
@@ -189,6 +204,8 @@ def _check_kind(fault_type: FaultType, fault: Fault) -> None:
         for name in ("fix", "check"):
             if getattr(fault, name):
                 raise CatalogError(f"a trap can't have {name}")
+        if "fix" in fault.restart:
+            raise CatalogError("a trap can't restart after fix")
     else:
         for name in ("inject", "symptom", "fix", "check"):
             if not getattr(fault, name):
@@ -231,7 +248,7 @@ def _case(fault_type: FaultType, fault: Fault, number: int, row: Mapping[str, st
             raise CatalogError(f"variant {number}: fix: {error}") from None
     last = number == len(fault.variants)
     group = "benchmark" if fault_type.split == "benchmark" else "familiar" if last else "train"
-    return Case(id=fault.id, number=number, group=group, vm=fault.vm, **filled)
+    return Case(id=fault.id, number=number, group=group, vm=fault.vm, restart=fault.restart, **filled)
 
 
 def _exact_fields(prefix: str, entry: dict, names: list[str]) -> None:

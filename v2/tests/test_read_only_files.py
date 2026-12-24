@@ -205,6 +205,19 @@ def test_detours_on_the_real_disk(tmp_path, monkeypatch):
         assert V2_POLICY.classify(f"cat {path}", LocalPaths(cwd="/")).tier is Tier.DANGEROUS, path
 
 
+class SilentFolder(FakePaths):
+    """The folder itself is found, but looking through it never ends (a network disk that is gone)."""
+
+    def below(self, folder, most):
+        raise TimeoutError("no answer after 10 seconds")
+
+
+def test_a_folder_that_does_not_answer_is_refused_with_the_reason():
+    verdict = V2_POLICY.classify("grep -r x /mnt/nas", SilentFolder())
+    assert verdict.tier is Tier.DANGEROUS
+    assert "/mnt/nas did not answer" in verdict.reason
+
+
 FOLDER_READS = ["grep -r BEGIN /srv/app", "diff /srv/empty /srv/app", "diff -N /srv/empty /srv/app"]
 
 
