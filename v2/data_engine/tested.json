@@ -18,5 +18,7 @@
   "startup-waits-for-network": {"recipe": "8dfc3b2967f0d0e60f2f0a744cbab3db69f4dcdfc4d01dc398850933063726c1", "image": "20261217-2695"},
   "svc-bad-option": {"recipe": "d6623201c1ef6a4e1738e9c2df048f57f8fc73927ce08e94d9dc866f4c3321d2", "image": "20261217-2695"},
   "svc-port-in-use": {"recipe": "49181e3d7d5292192214e05026a5d6a1a01cf2445f053c448f7e140d4104ae26", "image": "20261217-2695"},
-  "time-sync-off": {"recipe": "15463403286088b66af6c3dc80de79251c64577d3da25ca57b3ee85c2b8016cf", "image": "20261217-2695"}
+  "time-sync-off": {"recipe": "15463403286088b66af6c3dc80de79251c64577d3da25ca57b3ee85c2b8016cf", "image": "20261217-2695"},
+  "wifi-switched-off": {"recipe": "232140e568e91d1e508884324d7482200eb95bd737943743797af7302d298d11", "image": "20261217-2695"},
+  "wifi-wrong-password": {"recipe": "aaee2d478d38882e53ee651ec5655211b2ed12f58a7e959e6587cf15a80899d5", "image": "20261217-2695"}
 }

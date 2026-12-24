@@ -23,6 +23,7 @@
     }
   },
   "sizes": {
-    "base": "4G"
+    "base": "4G",
+    "desktop": "6G"
   }
 }

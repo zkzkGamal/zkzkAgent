@@ -4,7 +4,7 @@ The catalog is a list of 100 ways a Linux machine can go wrong, with a recipe fo
 
 > **Warning:** these recipes break machines on purpose. Never run one on a computer you use. They are meant only for throwaway virtual machines.
 
-**What exists today:** the list of 100 types, the first 22 recipes, and the lab, a tool that runs recipes in throwaway virtual machines (VMs). 20 of the 22 recipes are tested there. The two Wi-Fi recipes need a desktop VM, which doesn't exist yet. The other 78 recipes are written later in Phase 4.
+**What exists today:** the list of 100 types, the first 22 recipes, and the lab, a tool that runs recipes in throwaway virtual machines (VMs). All 22 are tested there. The other 78 recipes are written later in Phase 4.
 
 ## What the recipes are for
 
@@ -81,7 +81,7 @@ Each recipe is one JSON file, `v2/data_engine/faults/<id>.json`. This one remove
 |---|---|
 | `id` | the same id as in the list and in the file name |
 | `report` | 1 to 3 ways a user might describe the problem |
-| `vm` | `base` (no desktop) or `desktop` |
+| `vm` | `base` (no desktop) or `desktop` (Xfce, sound and NetworkManager) |
 | `packages` | Debian packages installed before the recipe starts |
 | `restart` | after which parts the VM is really restarted: any of `setup`, `inject` and `fix`, or none |
 | `setup` | commands that build a healthy starting state |
@@ -109,8 +109,8 @@ Each line runs as root in its own `bash -c`, in order. A list of tests passes wh
 - **Work without internet.** Build small packages or pretend servers inside the VM.
 - **Never lock out root.** The AI runs on the machine it repairs, so the machine must stay up with a working root shell.
 - **Wait for something, not for a number of seconds.** `timeout 60 sh -c 'until …; do sleep 1; done'` is better than `sleep 60`.
-- **Ask more than once.** A service needs a moment after its start, and nginx answers in the old way for a moment after a reload. Test a page with `curl -sf --retry 5 --retry-delay 1 --retry-connrefused`, also in `symptom`. Three of our first recipes failed because they asked too early.
-- **Don't let the log give the answer away.** The AI reads it. `systemd-run` writes its whole command there, so give it a normal `--description`. Look at the broken machine yourself with `lab open`.
+- **Ask more than once.** A service needs a moment after its start, and nginx answers in the old way for a moment after a reload. Test a page with `curl -sf --retry 5 --retry-delay 1 --retry-connrefused`, also in `symptom`. A Wi-Fi card needs 5 to 9 seconds to connect again, so ask with `timeout 30 sh -c 'until ping …; do sleep 2; done'`. Four of our first recipes failed because they asked too early.
+- **Don't let the log give the answer away.** The AI reads it. `systemd-run` writes its whole command there, so give it a normal `--description`. A pretend router runs on the same machine, but a real one's log isn't on your laptop: start it with `--property=StandardOutput=null`. Look at the broken machine yourself with `lab open`.
 - **Use only options in Debian 13's manual pages.** Debian 13 is the only system the catalog supports.
 
 ## When a recipe is correct

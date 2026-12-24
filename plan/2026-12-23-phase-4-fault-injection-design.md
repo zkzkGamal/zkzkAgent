@@ -53,7 +53,8 @@ On the development computer (12 processor threads, 31 GB of memory), with throwa
 | Packages for most faults, with the extras apt recommends | 87 packages, 35 MB; building the image took 81 s |
 | `apt-get install nginx` offline from the folder | 2.9 s |
 | The Wi-Fi programs offline | 6.5 s |
-| Xfce with sound, without recommended extras | 133 MB to download, 0.6 GB on disk |
+| Xfce with sound and the extras Debian recommends (Task 8) | 342 MB to download, 1.8 GB for the finished image |
+| Start the prepared desktop VM until startup is complete (Task 8) | 6.2 s, with about 450 MB of memory in use |
 | Pretend Wi-Fi cards (`mac80211_hwsim`), sound card (`snd-aloop`), network card (`dummy`) | all work in this kernel |
 
 Two findings shaped the design:
@@ -68,7 +69,7 @@ Two prepared images, both stored in `~/.cache/linux-ai/`, never in git:
 | Image | Made from | Used by |
 |---|---|---|
 | `base` | Debian 13 `generic`, build `20261217-2695` | recipes with `"vm": "base"` |
-| `desktop` | `base` plus Xfce, its login screen and sound | recipes with `"vm": "desktop"` |
+| `desktop` | the same Debian image, plus Xfce, its login screen, sound and NetworkManager | recipes with `"vm": "desktop"` |
 
 **Building** (`lab build`) is the only step that needs the internet, and it runs only when a person starts it. It starts a VM that may reach Debian's servers, and:
 
@@ -78,7 +79,7 @@ Two prepared images, both stored in `~/.cache/linux-ai/`, never in git:
 4. sets the normal Debian addresses again as package sources,
 5. makes it look like a home computer: a hostname, one normal user with a few files, no traces of cloud setup.
 
-The list of packages comes from the recipes, so a new recipe with a new package means building again. Every VM that runs a recipe is **closed off**: it has a network card and an address, but reaches neither the internet nor the host.
+Both images are made directly from Debian's image. Building `desktop` on top of `base`, as planned first, would have meant downloading 342 MB again whenever any `base` recipe brought a new package (Zkaria's decision, 2026-12-24). The list of packages comes from the recipes, so a new recipe with a new package means building again. Every VM that runs a recipe is **closed off**: it has a network card and an address, but reaches neither the internet nor the host.
 
 **What apt can do in there.** Installing a program from the folder works like on any Debian machine. `apt update` fails, as on any computer without internet. A recipe that needs a working package source brings its own small one.
 
@@ -226,8 +227,7 @@ The rules for a good recipe in [fault-catalog.md](../v2/docs/fault-catalog.md) s
 
 - A VM isn't a real computer. Real drivers and broken parts stay with the five hand-made tests of Phase 2.
 - An AI can notice that it is in a VM.
-- The images are about 1 to 2 GB on disk and are built on each developer's computer. We don't publish them.
-- The desktop image wasn't measured yet. Its size and start time are estimates until it is built.
+- The images are 0.3 GB (`base`) and 1.8 GB (`desktop`) on disk and are built on each developer's computer. We don't publish them.
 
 ## 16. Deliverables of Phase 4
 

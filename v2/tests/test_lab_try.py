@@ -83,6 +83,7 @@ def data(monkeypatch, tmp_path):
     monkeypatch.setattr(PretendVM, "started", [])
     monkeypatch.setattr(PretendVM, "most", 0)
     real = lab.image
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))  # no image is built there
     monkeypatch.setattr(lab, "image", lambda name: Path("base.qcow2") if name == "base" else real(name))
     monkeypatch.setattr(lab.shutil, "which", lambda program: f"/usr/bin/{program}")
     monkeypatch.setattr(lab.shutil, "disk_usage", lambda folder: collections.namedtuple("Usage", "free")(20 * GB))
@@ -250,7 +251,7 @@ WRONG = [  # (what is typed, what is said)
     (["web-gone", "--variant", "0"], "web-gone has the variants 1 to 3"),
     (["web-gone", "--record", "--once"], "--record needs every variant twice"),
     (["web-gone", "--record", "--variant", "1"], "--record needs every variant twice"),
-    (["time-screen"], "unknown image: desktop"),
+    (["time-screen"], "the desktop image is missing or older than the recipes: run"),
 ]
 
 
@@ -530,10 +531,20 @@ def test_the_terminal_is_as_before_afterwards():
 
 def test_build(data, capsys, monkeypatch):
     built = []
+
+    def image(name):
+        if name not in built:
+            raise NotBuilt("build it")
+        return Path(f"/cache/{name}.qcow2")
+
+    monkeypatch.setattr(lab, "image", image)
     monkeypatch.setattr(lab, "build", lambda name: built.append(name) or Path(f"/cache/{name}.qcow2"))
-    assert lab.main(["build"]) == 0 and built == ["base"]
-    assert lab.main(["build", "base"]) == 0 and built == ["base", "base"]
-    assert capsys.readouterr().out == "base: ready, /cache/base.qcow2\n" * 2
+    assert lab.main(["build"]) == 0 and built == ["base", "desktop"]
+    ready = "base: ready, /cache/base.qcow2\ndesktop: ready, /cache/desktop.qcow2\n"
+    assert capsys.readouterr().out == ready
+    assert lab.main(["build"]) == 0 and built == ["base", "desktop"]  # nothing is downloaded twice
+    assert capsys.readouterr().out == ready
+    assert lab.main(["build", "desktop"]) == 0 and built == ["base", "desktop", "desktop"]  # unless a person names it
 
 
 @pytest.mark.parametrize("error, code", [(NotBuilt("download it"), 2), (MachineError("building failed at: x"), 1)])

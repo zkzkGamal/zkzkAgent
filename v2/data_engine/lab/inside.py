@@ -158,9 +158,9 @@ def _connect(terminal: int, channel, ended: int) -> None:
                     time.sleep(0.05)  # nobody is there on the other side
     with selectors.DefaultSelector() as selector:  # the last lines may still be on their way
         selector.register(terminal, selectors.EVENT_READ)
-        for _ in range(100):  # no more: a background program could go on for ever
-            if not selector.select(0.1) or not _show(terminal, channel):
-                break
+        deadline = time.monotonic() + 1  # no longer: a background program could go on for ever
+        while time.monotonic() < deadline and selector.select(0.1) and _show(terminal, channel):
+            pass
 
 
 def _show(terminal: int, channel) -> bool:

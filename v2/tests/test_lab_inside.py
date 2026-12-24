@@ -198,7 +198,7 @@ def test_what_waits_when_the_shell_has_ended_is_shown():
 
 def test_the_shell_ends_although_a_program_goes_on_printing(terminal):
     start = time.monotonic()
-    answer, _ = terminal(b"(while sleep 0.01; do echo noise || exit; done) & exit 0\n")  # it ends with its terminal
+    answer, _ = terminal(b"(while sleep 0.08; do echo noise || exit; done) & exit 0\n")  # it ends with its terminal
     assert answer["code"] == 0 and time.monotonic() - start < 4
 
 

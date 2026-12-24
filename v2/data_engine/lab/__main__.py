@@ -82,8 +82,8 @@ def main(argv: list[str] | None = None) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python3 -m data_engine.lab", description="Try fault recipes in throwaway VMs.")
     commands = parser.add_subparsers(dest="command", required=True)
-    command = commands.add_parser("build", help="make the prepared images: needs the internet")
-    command.add_argument("name", nargs="?", choices=NAMES, help="only this image")
+    command = commands.add_parser("build", help="make the prepared images that are missing or old: needs the internet")
+    command.add_argument("name", nargs="?", choices=NAMES, help="only this image, also if it is there already")
     command = commands.add_parser("try", help="run recipes, every variant twice, each time in a fresh VM")
     command.add_argument("ids", nargs="*", metavar="ID", help="a recipe, such as nginx-missing-semicolon")
     command.add_argument("--category", choices=CATEGORIES, help="every recipe of one category")
@@ -104,8 +104,16 @@ def _parser() -> argparse.ArgumentParser:
 def _build(args: argparse.Namespace) -> int:
     _check_computer()
     for name in [args.name] if args.name else NAMES:
-        print(f"{name}: ready, {build(name)}")
+        print(f"{name}: ready, {build(name) if args.name else _built(name)}")
     return 0
+
+
+def _built(name: str) -> Path:
+    """The image, built only if it's missing or old: that is a large download."""
+    try:
+        return image(name)
+    except NotBuilt:
+        return build(name)
 
 
 def _try(args: argparse.Namespace) -> int:
@@ -216,10 +224,7 @@ def _chosen(args: argparse.Namespace) -> list[_Recipe]:
 
 
 def _images(recipes: list[_Recipe]) -> dict[str, Path]:
-    try:
-        return {name: image(name) for name in sorted({case.vm for recipe in recipes for case in recipe.cases})}
-    except ValueError as error:
-        raise CantStart(str(error)) from None
+    return {name: image(name) for name in sorted({case.vm for recipe in recipes for case in recipe.cases})}
 
 
 def _check_computer() -> None:

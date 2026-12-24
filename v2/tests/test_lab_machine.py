@@ -236,6 +236,17 @@ def test_only_on_demand_with_internet_or_a_cd():
     assert "readonly" not in " ".join(words())
 
 
+def test_it_has_a_screen_and_a_sound_card_that_nobody_sees_or_hears():
+    text = " ".join(words())
+    assert "-display none -vga none -device virtio-vga " in text
+    assert "-audiodev none,id=sound -device intel-hda -device hda-duplex,audiodev=sound " in text
+
+
+def test_only_a_build_gives_free_space_back():
+    """So the image doesn't keep what was deleted while it was made."""
+    assert "discard=unmap" in " ".join(words(internet=True)) and "discard" not in " ".join(words())
+
+
 def test_each_machine_has_its_own_serial_number():
     serials = {machine.VM(Path("/x")).serial for _ in range(50)}
     assert len(serials) == 50 and all(serial.startswith("linux-ai-") and len(serial) == 25 for serial in serials)

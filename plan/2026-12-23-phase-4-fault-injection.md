@@ -231,9 +231,9 @@ The bad recipes and the step where each must fail: a package that isn't in the f
 
 **Files:** Modify `lab/images.py`, `lab/images.json`, `v2/tests/test_lab_images.py`, the two `desktop` recipes, `catalog.json`, `tested.json`.
 
-`desktop` is built on top of `base`: `xfce4`, `lightdm`, `network-manager`, `pipewire-audio`, `xserver-xorg`, and `alex` logged in automatically, because the sound programs belong to a user's session. Its VM gets a `virtio-vga` screen that isn't shown.
+`desktop` is built from the same Debian image as `base` (changed on 2026-12-24, design §5), with `xfce4`, `lightdm`, `network-manager`, `pipewire-audio`, `xserver-xorg`, and `alex` logged in automatically, because the sound programs belong to a user's session. Every VM gets a `virtio-vga` screen that isn't shown, and a pretend sound card.
 
-- [ ] **Step 1: Write the failing test** `test_the_desktop_is_built_on_the_base`: `wanted("desktop")` changes when `wanted("base")` does.
+- [ ] **Step 1: Write the failing test** `test_an_image_does_not_depend_on_the_other`: `wanted("desktop")` stays the same when a `base` recipe brings a new package.
 - [ ] **Step 2: Implement, and build it** after telling Zkaria the exact download size. Measure its size, start time and memory, and correct the design's estimate (§15).
 - [ ] **Step 3: Check in a closed-off VM:** the login screen and Xfce run, `alex` has a session with sound (`wpctl status`), and the Wi-Fi card is managed by NetworkManager.
 - [ ] **Step 4: `wifi-switched-off`:** does `nmcli radio wifi off` also switch off the pretend router? If so, block only the laptop's card with `rfkill`. Correct both recipes as in Task 7, steps 2 to 5.

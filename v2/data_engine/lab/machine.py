@@ -52,8 +52,12 @@ def command(vm: VM) -> list[str]:
         "-smbios", f"type=1,serial={vm.serial}",
         "-device", "virtio-serial", "-chardev", f"pipe,id=lab,path={vm.folder}/lab",
         "-device", "virtserialport,chardev=lab,name=linux-ai.lab",
-        "-display", "none", "-monitor", "none", "-serial", f"file:{vm.folder}/console.log",
-        "-drive", f"file={vm.folder}/disk.qcow2,if=virtio,format=qcow2",
+        # A home computer has a screen and a sound card. Nobody sees or hears these
+        "-display", "none", "-vga", "none", "-device", "virtio-vga",
+        "-audiodev", "none,id=sound", "-device", "intel-hda", "-device", "hda-duplex,audiodev=sound",
+        "-monitor", "none", "-serial", f"file:{vm.folder}/console.log",
+        # While an image is made, the space of a deleted file is given back, so the image stays small
+        "-drive", f"file={vm.folder}/disk.qcow2,if=virtio,format=qcow2{',discard=unmap' if vm.internet else ''}",
     ]
     if vm.terminal:
         words += ["-chardev", f"pipe,id=shell,path={vm.folder}/shell"]
