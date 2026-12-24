@@ -160,8 +160,8 @@ def test_the_shell_is_a_real_terminal(terminal):
 
 def test_ctrl_c_in_the_shell_ends_only_the_command(terminal):
     start = time.monotonic()
-    # `sh` says when it runs: while bash is still starting a command, it doesn't handle Ctrl+C well
-    running = b"sh -c 'echo go$((1 + 1)); sleep 30'\n"
+    # One program that says when it runs. Between two commands, a shell keeps Ctrl+C until the second one has ended
+    running = f"{sys.executable} -c \"import time; print('go' + '2', flush=True); time.sleep(30)\"\n".encode()
     answer, printed = terminal(running, "go2\r", b"\x03", "your turn> ", b"echo still $((40 + 2))\nexit\n")
     assert "still 42" in printed and time.monotonic() - start < 10
 
