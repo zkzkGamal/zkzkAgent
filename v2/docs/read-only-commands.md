@@ -58,6 +58,7 @@ It would need your explicit yes.
 | `systemd-analyze verify nginx.service` | As root it writes to `/run/systemd` |
 | `dmesg` | `journalctl -k` shows the same messages |
 | `blkid` | Can write a cache file. `lsblk -f` shows the same |
+| `curl http://localhost/[1-100000]` | curl reads this as a hundred thousand pages, enough to overload a service |
 
 A command that isn't read-only isn't forbidden. Linux AI shows it to you, with a reason, and runs it only if you say yes.
 
@@ -66,10 +67,11 @@ A command that isn't read-only isn't forbidden. Linux AI shows it to you, with a
 Their names, owners and permissions may be shown, because many repairs need them.
 
 - **Password files:** `/etc/shadow`, `/etc/gshadow` and their copies.
-- **Private keys:** SSH, TLS, WireGuard and GnuPG keys, and any file named `*.key`, `privkey*.pem`, `id_rsa*`, `id_dsa*`, `id_ecdsa*` or `id_ed25519*`. Files named `*.pub`, and the public files in `~/.ssh` such as `config` and `known_hosts`, may be read.
+- **Private keys:** SSH, TLS, WireGuard, OpenVPN, IPsec and GnuPG keys, the keys of paired Bluetooth devices, and any file named `*.key`, `privkey*.pem`, `id_rsa*`, `id_dsa*`, `id_ecdsa*` or `id_ed25519*`. Files named `*.pub`, and the public files in `~/.ssh` such as `config` and `known_hosts`, may be read.
 - **Saved network passwords:** NetworkManager, netplan, `/etc/network/interfaces`, `wpa_supplicant`, `iwd` and PPP.
-- **Passwords given to services:** `/run/credentials` and `/etc/credstore`.
-- **Personal logins:** browser and Thunderbird profiles, key rings and password stores, `~/.aws`, `~/.kube`, and files named `.netrc`, `.git-credentials`, `.pgpass`, `.my.cnf` or `.env`.
+- **Passwords given to services:** `/run/credentials`, `/etc/credstore` and the key that systemd encrypts them with.
+- **Logins kept by system programs:** apt (`/etc/apt/auth.conf`), MariaDB (`/etc/mysql/debian.cnf`), printers (`/etc/cups/printers.conf`), Samba, rsync, Exim, Postfix, msmtp, SSSD, `nslcd` and chrony. A recursive `grep` on a folder that holds one, such as `/etc/apt`, needs your yes too; one on `/etc/apt/sources.list.d` doesn't.
+- **Personal logins:** browser and Thunderbird profiles, key rings and password stores, `~/.aws`, `~/.azure`, `~/.kube`, the logins of `gcloud`, `gh`, `rclone`, Cargo, Claude Code, Remmina and VNC, and files named `.netrc`, `.git-credentials`, `.pgpass`, `.my.cnf`, `.env`, `.npmrc`, `.pypirc`, `.msmtprc`, `.smbcredentials` or `*.remmina`.
 - **History:** any file named `*_history`, such as `.bash_history`.
 - **The environment and memory of programs:** in `/proc`, in files named `swapfile` or `swap.img`, and in the files that crashed programs leave behind.
 - **Devices:** `/dev`, the registers of PCI cards, and the kernel's test files in `/sys/kernel/debug` and `/sys/kernel/tracing`. Opening some of them can hang or even restart the machine.
@@ -84,7 +86,7 @@ These places count everywhere: `/timeshift/snapshots/…/etc/shadow` and `/mnt/e
 |---|---|
 | `ping` | 1 to 5 packets to one host; `-c` is required |
 | `getent hosts` | one name at a time |
-| `curl` to this machine | any page |
+| `curl` to this machine | any page, one at a time |
 | `curl` to another site | only its front page, such as `https://example.org/` |
 
 No option that sends data, saves a file or follows a redirect is allowed. But `curl` also reads your own settings in `~/.curlrc`: if you turned one of these on there, it stays on. A name in a test could still carry a few characters out of your machine. Without such tests, Linux AI couldn't tell a broken network from a site that is down.

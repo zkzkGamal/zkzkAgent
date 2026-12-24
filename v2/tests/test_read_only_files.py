@@ -131,6 +131,24 @@ SECRET_EXAMPLES = [
     # passwords given to services, and private keys in any folder
     "/run/credentials/app.service/token", "/etc/credstore/token", "/srv/id_ed25519", "/srv/id_rsa.bak",
     "/srv/privkey.pem", "/etc/nginx/privkey1.pem",
+    # keys of paired Bluetooth devices, and logins that MariaDB, printers and OpenVPN keep on the disk
+    "/var/lib/bluetooth/00:11:22:33:44:55/AA:BB:CC:DD:EE:FF/info", "/etc/mysql/debian.cnf",
+    "/etc/cups/printers.conf", "/etc/cups/printers.conf.O", "/etc/openvpn/client.conf",
+    "/etc/openvpn/client/login.txt", "/mnt/etc/mysql/debian.cnf",
+    # logins of apt, VPNs, file sharing, mail, directories and clocks
+    "/etc/apt/auth.conf", "/etc/apt/auth.conf.d/private.conf", "/etc/ipsec.secrets", "/etc/ipsec.d/private/a.pem",
+    "/etc/swanctl/private/a.pem", "/etc/swanctl/swanctl.conf", "/etc/samba/smbpasswd",
+    "/var/lib/samba/private/secrets.tdb", "/etc/rsyncd.secrets", "/etc/exim4/passwd.client",
+    "/etc/postfix/sasl_passwd", "/etc/postfix/sasl_passwd.db", "/etc/msmtprc", "/etc/sssd/sssd.conf",
+    "/etc/sssd/conf.d/home.conf", "/etc/nslcd.conf", "/etc/chrony/chrony.keys",
+    "/var/lib/systemd/credential.secret",
+    # logins of programs in a home folder; .npmrc can be in any project
+    "/home/sara/.msmtprc", "/home/sara/.config/msmtp/config", "/home/sara/.npmrc", "/srv/shop/.npmrc",
+    "/home/sara/.pypirc", "/home/sara/.cargo/credentials.toml", "/home/sara/.config/gh/hosts.yml",
+    "/home/sara/.config/rclone/rclone.conf", "/home/sara/.config/gcloud/credentials.db",
+    "/home/sara/.azure/msal_token_cache.json", "/home/sara/.vnc/passwd", "/home/sara/.config/tigervnc/passwd",
+    "/home/sara/.claude/.credentials.json", "/home/sara/.config/remmina/remmina.pref",
+    "/home/sara/.local/share/remmina/office.remmina", "/home/sara/.smbcredentials",
 ]
 PUBLIC_PARTNERS = [
     "/etc/passwd", "/etc/group", "/etc/ssh/ssh_host_ed25519_key.pub", "/etc/ssh/sshd_config",
@@ -139,6 +157,10 @@ PUBLIC_PARTNERS = [
     "/home/sara/.ssh/authorized_keys", "/home/sara/.bashrc", "/etc/nginx/sites-enabled/app", "/proc/1/status",
     "/srv/id_ed25519.pub", "/mnt/etc/passwd", "/etc/network/if-up.d/x", "/etc/NetworkManager/NetworkManager.conf",
     "/mnt/home/sara/.ssh/config", "/home/sara/.config/app/settings.ini", "/srv/fullchain.pem",
+    "/etc/mysql/mariadb.conf.d/50-server.cnf", "/etc/cups/cupsd.conf", "/etc/bluetooth/main.conf",
+    "/etc/apt/sources.list", "/etc/apt/sources.list.d/debian.sources", "/etc/apt/apt.conf.d/50unattended-upgrades",
+    "/etc/samba/smb.conf", "/etc/postfix/main.cf", "/etc/chrony/chrony.conf", "/etc/ipsec.conf",
+    "/home/sara/.config/gh/config.yml", "/home/sara/.cargo/config.toml", "/home/sara/.claude/settings.json",
 ]
 
 
