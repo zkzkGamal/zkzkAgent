@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 from linux_ai.application.ports import Shell
 from linux_ai.domain.collectors import COLLECTOR_SPECS
+from linux_ai.domain.ran import Ran
+from linux_ai.domain.read_only.sound import SOUND_RUNNING, SOUND_STOPPED
 from linux_ai.domain.reply import COLLECTORS
 from linux_ai.domain.shorten import FIRST_LOOK_CHARS, STEP_CHARS, cut, kind_of, safe, shares, tidy
 
@@ -49,11 +51,18 @@ def command_blocks(shell: Shell, commands: Sequence[tuple[str, tuple[str, ...]]]
     """Run 1 to 3 commands that the read-only policy accepted: each as typed, and the exact words to run."""
     blocks = []
     for typed, argv in commands:
-        ran = shell.run(argv)
+        ran = _run(shell, argv)
         body = tidy(ran.output, kind_of(argv))
         head = f"$ {cut(safe(typed), _COMMAND_CHARS)}\n{ran.note or f'exit {ran.exit_code}'}"
         blocks.append(_Block(f"{head}\n" if body else head, body))
     return _fit(blocks, limit)
+
+
+def _run(shell: Shell, argv: tuple[str, ...]) -> Ran:
+    running = SOUND_RUNNING.get(argv[0])
+    if running is not None and shell.run(running).exit_code != 0:
+        return Ran(None, "", SOUND_STOPPED)
+    return shell.run(argv)
 
 
 def _fit(blocks: Sequence[_Block], limit: int) -> str:
