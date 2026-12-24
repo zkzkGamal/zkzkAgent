@@ -5,7 +5,7 @@ import dataclasses
 import pytest
 
 from data_engine.catalog import Case
-from data_engine.lab.case import Failure, Result, try_case
+from data_engine.lab.case import Failure, MachineError, Result, bring_to, try_case
 from pretend_machine import INSTALL, PretendMachine
 
 GOOD = Case(
@@ -27,6 +27,18 @@ def test_a_good_recipe_passes():
     assert machine.ran == [
         INSTALL + "nginx curl", "set site", "set data", *TESTS, "unset site", *TESTS, "set site", *TESTS,
     ]
+
+
+def test_the_limit_of_a_line_can_be_shorter():
+    limits = set()
+
+    class Machine(PretendMachine):
+        def run(self, line, seconds):
+            limits.add(seconds)
+            return super().run(line, 180)
+
+    assert try_case(GOOD, Machine(), line_seconds=5) is None
+    assert limits == {5}
 
 
 def test_a_recipe_without_packages_installs_nothing():
@@ -63,6 +75,27 @@ def test_a_failure_shows_the_line_and_what_it_printed():
     )
     failure = run(symptom=("is data",))
     assert (failure.line, failure.result) == (None, None)  # no single line is to blame
+
+
+@pytest.mark.parametrize("moment, ran", [
+    ("healthy", ["set site", "set data", "RESTART"]),
+    ("broken", ["set site", "set data", "RESTART", "unset site"]),
+    ("repaired", ["set site", "set data", "RESTART", "unset site", "set site", "RESTART"]),
+])
+def test_open_stops_at_the_right_moment(moment, ran):
+    machine = PretendMachine()
+    case = dataclasses.replace(GOOD, restart=("setup", "fix"))
+    assert bring_to(case, machine, moment) is None
+    assert machine.ran == [INSTALL + "nginx curl", *ran]  # without the tests: a person wants to look, not to prove
+
+
+def test_open_shows_what_went_wrong_on_the_way():
+    machine = PretendMachine()
+    failure = bring_to(dataclasses.replace(GOOD, setup=("set site", "end 2")), machine, "broken")
+    assert (failure.step, failure.moment, failure.line) == (2, "setup", "end 2")
+    assert "unset site" not in machine.ran
+    with pytest.raises(MachineError, match="did not come back"):  # no machine, so there is nothing to look at
+        bring_to(dataclasses.replace(GOOD, restart=("setup",)), PretendMachine(comes_back=False), "broken")
 
 
 def test_a_failing_list_needs_only_one_failing_line():

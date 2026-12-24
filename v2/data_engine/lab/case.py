@@ -55,9 +55,11 @@ class _Failed(Exception):
         self.problem, self.line, self.result = problem, line, result
 
 
-def try_case(case: Case, machine: Machine, clock: Callable[[], float] = time.monotonic) -> Failure | None:
+def try_case(
+    case: Case, machine: Machine, clock: Callable[[], float] = time.monotonic, line_seconds: float = LINE_SECONDS,
+) -> Failure | None:
     """Follow the recipe on a fresh machine. None if everything is as the recipe promises."""
-    attempt = _Attempt(case, machine, clock)
+    attempt = _Attempt(case, machine, clock, line_seconds)
     step, moment = 0, ""
     try:
         for step, (moment, action) in enumerate(attempt.steps(), start=1):
@@ -69,11 +71,28 @@ def try_case(case: Case, machine: Machine, clock: Callable[[], float] = time.mon
     return None
 
 
+def bring_to(case: Case, machine: Machine, moment: str) -> Failure | None:
+    """Do the recipe's parts up to `healthy`, `broken` or `repaired`, without the tests between them.
+
+    For a person who looks around. Raises MachineError if there is no machine left to look at.
+    """
+    parts = ("packages", "setup", "inject", "fix")[: {"healthy": 2, "broken": 3, "repaired": 4}[moment]]
+    attempt = _Attempt(case, machine, time.monotonic, LINE_SECONDS)
+    for step, (name, action) in enumerate(attempt.steps(), start=1):
+        if name in parts:
+            try:
+                action()
+            except _Failed as failed:
+                return Failure(step, name, failed.problem, failed.line, failed.result)
+    return None
+
+
 class _Attempt:
-    def __init__(self, case: Case, machine: Machine, clock: Callable[[], float]) -> None:
+    def __init__(self, case: Case, machine: Machine, clock: Callable[[], float], line_seconds: float) -> None:
         self._case = case
         self._machine = machine
         self._clock = clock
+        self._line_seconds = line_seconds
         self._start = clock()
         self._trap = not case.fix  # the catalog makes sure that exactly the traps have none
 
@@ -124,7 +143,7 @@ class _Attempt:
     def _run(self, name: str, number: int, line: str) -> Result:
         if self._clock() - self._start > CASE_SECONDS:
             raise _Failed(f"the case took longer than {CASE_SECONDS} seconds")
-        result = self._machine.run(line, LINE_SECONDS)
+        result = self._machine.run(line, self._line_seconds)
         if result.code is None:  # also where a failure is wanted: nobody knows how it would have ended
             raise _Failed(f"line {number} of {name}: {result.note}", line, result)
         return result

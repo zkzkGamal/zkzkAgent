@@ -8,12 +8,15 @@ that doesn't have the lab's serial number, so it can never break a real one.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import selectors
 import signal
+import struct
 import subprocess  # nosec B404
 import sys
+import termios
 import threading
 import time
 
@@ -21,6 +24,7 @@ MARK = "linux-ai-"  # how the serial number of every machine of the lab starts
 SERIAL_FILE = "/sys/class/dmi/id/product_serial"
 BOOT_FILE = "/proc/sys/kernel/random/boot_id"
 PORT = "/dev/virtio-ports/linux-ai.lab"
+SHELL_PORT = "/dev/virtio-ports/linux-ai.shell"  # only for `lab open`
 MOST_CHARS = 4_000  # of a line's output; the end is kept, because that's where the reason stands
 
 ENVIRONMENT = {
@@ -117,6 +121,57 @@ class _Output:
         return self._kept.decode("utf-8", errors="replace")[-MOST_CHARS:]
 
 
+def shell(term: str, rows: int, columns: int, port: str = SHELL_PORT) -> dict[str, object]:
+    """A root shell for a person who looks around, with a terminal of its own. Its keys and its screen are on `port`."""
+    ours, theirs = os.openpty()
+    fcntl.ioctl(theirs, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+    with open(port, "r+b", buffering=0) as channel:
+        process = subprocess.Popen(  # nosec B603 B607
+            ["setsid", "--ctty", "bash", "--login"], stdin=theirs, stdout=theirs, stderr=theirs,
+            env={**ENVIRONMENT, "TERM": term}, cwd=ENVIRONMENT["HOME"],
+        )
+        os.close(theirs)
+        ended = os.pidfd_open(process.pid)
+        try:
+            _connect(ours, channel, ended)
+        finally:
+            os.close(ended)
+            os.close(ours)
+    return {"code": process.wait(), "output": ""}
+
+
+def _connect(terminal: int, channel, ended: int) -> None:
+    """Carry keys to the terminal and its screen back, until the program behind `ended` ends."""
+    with selectors.DefaultSelector() as selector:
+        for file in (terminal, channel, ended):
+            selector.register(file, selectors.EVENT_READ)
+        ready = []
+        while ended not in ready:
+            ready = [key.fileobj for key, _ in selector.select()]
+            if terminal in ready and not _show(terminal, channel):
+                selector.unregister(terminal)
+            if channel in ready:
+                keys = channel.read(4_096)
+                if keys:
+                    os.write(terminal, keys)
+                else:
+                    time.sleep(0.05)  # nobody is there on the other side
+    with selectors.DefaultSelector() as selector:  # the last lines may still be on their way
+        selector.register(terminal, selectors.EVENT_READ)
+        for _ in range(100):  # no more: a background program could go on for ever
+            if not selector.select(0.1) or not _show(terminal, channel):
+                break
+
+
+def _show(terminal: int, channel) -> bool:
+    """Send on what is on the screen now. False if no program has it open any more."""
+    try:
+        _write(channel, os.read(terminal, 65_536))
+    except OSError:
+        return False
+    return True
+
+
 def take_name(name: str = "vm-helper") -> None:
     """Show under this name in `ps` and `top`, instead of as python3."""
     with open("/proc/self/comm", "w", encoding="ascii") as comm:
@@ -145,11 +200,16 @@ def serve(serial: str, port: str = PORT) -> None:
                 continue
             *requests, waiting = (waiting + chunk).split(b"\n")
             for request in map(json.loads, requests):
-                _send(channel, {"id": request["id"], **run(request["line"], request["seconds"])})
+                did = shell(**request["terminal"]) if "terminal" in request else run(request["line"], request["seconds"])
+                _send(channel, {"id": request["id"], **did})
 
 
 def _send(channel, answer: dict[str, object]) -> None:
-    left = memoryview(json.dumps(answer).encode() + b"\n")
+    _write(channel, json.dumps(answer).encode() + b"\n")
+
+
+def _write(channel, data: bytes) -> None:
+    left = memoryview(data)
     while left:
         left = left[channel.write(left):]
 

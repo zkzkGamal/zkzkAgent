@@ -142,7 +142,7 @@ def build_lines(name: str) -> tuple[str, ...]:
         # Nothing about how it was made. The logs go last, together with the files they are written to
         "mv /etc/netplan/50-cloud-init.yaml /etc/netplan/01-network.yaml",
         f"{apt} purge -y cloud-init cloud-image-utils cloud-utils cloud-guest-utils cloud-initramfs-growroot",
-        "rm -rf /etc/cloud /var/lib/cloud /etc/cloud-release /run/cloud-init /var/tmp/cloud-init /root/.ssh",
+        "rm -rf /etc/cloud /var/lib/cloud /etc/cloud-release /run/cloud-init /var/tmp/cloud-init",
         "rm -rf /var/log/cloud* /var/log/unattended-upgrades /var/log/apt/* /var/log/journal/* /root/.bash_history",
         "find /var/log -type f -exec truncate --size=0 {} + && sync",
     )

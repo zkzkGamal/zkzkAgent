@@ -31,6 +31,18 @@ if mode == "ends at once":
 ready("linux-ai-another" if mode == "another machine" else serial)
 for text in requests:
     request = json.loads(text)
+    if "terminal" in request:
+        folder = pipe.removesuffix("lab")
+        with open(f"{folder}shell.in", "rb", buffering=0) as keys, open(f"{folder}shell.out", "wb", buffering=0) as screen:
+            screen.write(b"%(term)s %(rows)d %(columns)d\n" % {name.encode(): value if type(value) is int else value.encode()
+                                                              for name, value in request["terminal"].items()})
+            while (typed := keys.read(4096)) not in (b"exit", b"reboot", b"poweroff"):
+                screen.write(typed.upper())
+            screen.write(b"bye\n")
+        if typed == b"poweroff":
+            sys.exit(0)
+        ready() if typed == b"reboot" else say(id=request["id"], code=0, output="")
+        continue
     line, number = request["line"], request["id"]
     if line == "systemctl reboot --no-block":
         if mode == "ends at a restart":

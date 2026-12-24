@@ -26,6 +26,8 @@ START_SECONDS = 120  # until it is ready, at a start and after a restart
 SETTLE_SECONDS = 60  # until startup is complete. Some faults make that hang on purpose, so then we go on
 GRACE_SECONDS = 30  # on top of a line's own limit, which is watched inside the VM
 OFF_SECONDS = 60
+GONE_SECONDS = 5  # until a killed machine has disappeared; it takes a tenth of a second
+LEAVE = b"\x1d"  # Ctrl+], as in `virsh console`: a way out of the shell that works in any program
 MOST_BYTES = 1_000_000  # of one answer: the VM is not trusted
 
 _running: set[VM] = set()
@@ -53,6 +55,9 @@ def command(vm: VM) -> list[str]:
         "-display", "none", "-monitor", "none", "-serial", f"file:{vm.folder}/console.log",
         "-drive", f"file={vm.folder}/disk.qcow2,if=virtio,format=qcow2",
     ]
+    if vm.terminal:
+        words += ["-chardev", f"pipe,id=shell,path={vm.folder}/shell"]
+        words += ["-device", "virtserialport,chardev=shell,name=linux-ai.shell"]
     if vm.cd is not None:
         words += ["-drive", f"file={vm.cd},if=virtio,format=raw,readonly=on"]
     return words
@@ -67,14 +72,15 @@ def stop_all() -> None:
 class VM:
     """A fresh machine with a copy of `disk`, deleted at the end of its `with` block. One thread uses it.
 
-    `internet` is only for building an image. `size` makes its disk larger, such as "4G".
+    `internet` is only for building an image. `size` makes its disk larger, such as "4G". `terminal` is for `shell`.
     """
 
     def __init__(
         self, disk: Path, cd: Path | None = None, internet: bool = False, size: str | None = None,
-        most_seconds: int = 1_800,
+        most_seconds: int = 1_800, terminal: bool = False,
     ) -> None:
         self.disk, self.cd, self.internet, self.size, self.most_seconds = disk, cd, internet, size, most_seconds
+        self.terminal = terminal
         self.serial = f"linux-ai-{secrets.token_hex(8)}"
         self.boot = ""
         self.folder: Path | None = None
@@ -100,12 +106,12 @@ class VM:
 
     def __exit__(self, *_: object) -> None:
         self.stop()
-        for file in (self._to, self._from, self._ended):  # not in stop: another thread may still be waiting on them
+        for file in (*self._pipes.values(), self._ended):  # not in stop: another thread may still be waiting on them
             file.close()
 
     def run(self, line: str, seconds: float) -> Result:
         """Run one line inside the VM, as root in its own `bash -c`."""
-        number = self._send(line, seconds)
+        number = self._send(line=line, seconds=seconds)
         deadline = time.monotonic() + seconds + GRACE_SECONDS
         while True:
             answer = self._next(deadline)
@@ -118,19 +124,51 @@ class VM:
 
     def restart(self) -> None:
         """Really restart it, and wait until it is ready again."""
-        self._send("systemctl reboot --no-block", 10)
+        self._send(line="systemctl reboot --no-block", seconds=10)
         self.boot = self._ready("it did not come back after a restart")
         self._settle()
 
     def power_off(self, save_as: Path) -> None:
         """Shut it down properly and keep its disk, for building an image."""
-        self._send("systemctl poweroff --no-block", 10)
+        self._send(line="systemctl poweroff --no-block", seconds=10)
         try:
             self.process.wait(OFF_SECONDS)
         except subprocess.TimeoutExpired:
             raise MachineError("it did not power off") from None
         shutil.move(self.folder / "disk.qcow2", save_as)
         self.stop()
+
+    def shell(self, keyboard: int, screen: int, term: str, rows: int, columns: int) -> None:
+        """Connect a terminal to a root shell in the VM, until the shell ends or LEAVE is typed.
+
+        After a restart there is a new shell. The VM needs `terminal=True`.
+        """
+        terminal = {"term": term, "rows": rows, "columns": columns}
+        number = self._send(terminal=terminal)
+        keys_to, screen_from = self._pipes["shell.in"], self._pipes["shell.out"]
+        with selectors.DefaultSelector() as selector:
+            for file in (keyboard, screen_from, self._from, self._ended):
+                selector.register(file, selectors.EVENT_READ)
+            while True:
+                ready = [key.fileobj for key, _ in selector.select()]
+                if screen_from in ready:
+                    left = memoryview(screen_from.read(65_536))
+                    while left:
+                        left = left[os.write(screen, left):]
+                elif self._from in ready:  # only when everything is on the screen
+                    answer = self._next(time.monotonic() + GRACE_SECONDS) or {}
+                    if "ready" in answer:
+                        self.boot = str(answer.get("boot"))
+                        number = self._send(terminal=terminal)
+                    elif answer.get("id") == number:
+                        return
+                elif self._ended in ready:  # it was switched off
+                    return
+                if keyboard in ready:
+                    keys = os.read(keyboard, 4_096)
+                    if not keys or LEAVE in keys:
+                        return
+                    keys_to.write(keys)
 
     def stop(self) -> None:
         """End it at once and delete all it wrote. A second time does nothing."""
@@ -139,19 +177,32 @@ class VM:
             if self.process is not None and self.process.poll() is None:
                 os.killpg(self.process.pid, signal.SIGKILL)
                 self.process.wait()
+                self._wait_until_gone()
             if self.folder is not None:
                 shutil.rmtree(self.folder, ignore_errors=True)
         _running.discard(self)
+
+    def _wait_until_gone(self) -> None:
+        """Our own child is `timeout`, and QEMU is its child: killed too, but it stays for a moment."""
+        deadline = time.monotonic() + GONE_SECONDS
+        while time.monotonic() < deadline:
+            try:
+                os.killpg(self.process.pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.01)
 
     def _start(self) -> None:
         size = [self.size] if self.size else []
         disk = str(self.folder / "disk.qcow2")
         tool("qemu-img", "create", "-q", "-f", "qcow2", "-b", str(self.disk), "-F", "qcow2", disk, *size)
-        for name in ("lab.in", "lab.out"):
+        self._pipes = {}
+        for name in ("lab.in", "lab.out", *(("shell.in", "shell.out") if self.terminal else ())):
             os.mkfifo(self.folder / name, 0o600)
-        # Opened for both ways, so that opening doesn't wait for QEMU, which may never come
-        self._to = open(os.open(self.folder / "lab.in", os.O_RDWR), "wb", buffering=0)
-        self._from = open(os.open(self.folder / "lab.out", os.O_RDWR), "rb", buffering=0)
+            # Opened for both ways, so that opening doesn't wait for QEMU, which may never come
+            pipe = os.open(self.folder / name, os.O_RDWR)
+            self._pipes[name] = open(pipe, "wb" if name.endswith("in") else "rb", buffering=0)
+        self._to, self._from = self._pipes["lab.in"], self._pipes["lab.out"]
         with self._lock, open(self.folder / "qemu.log", "wb") as log:
             if self._stopped:
                 raise MachineError("it was stopped")
@@ -176,9 +227,9 @@ class VM:
     def _settle(self) -> None:
         self.run(f"timeout {SETTLE_SECONDS} systemctl is-system-running --wait", SETTLE_SECONDS + 10)
 
-    def _send(self, line: str, seconds: float) -> int:
+    def _send(self, **request: object) -> int:
         self._number += 1
-        self._to.write(json.dumps({"id": self._number, "line": line, "seconds": seconds}).encode() + b"\n")
+        self._to.write(json.dumps({"id": self._number, **request}).encode() + b"\n")
         return self._number
 
     def _next(self, deadline: float) -> dict | None:

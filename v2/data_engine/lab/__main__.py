@@ -3,6 +3,8 @@
     export PYTHONPATH=src:../shared/src
     python3 -m data_engine.lab build                        # once, needs the internet
     python3 -m data_engine.lab try nginx-missing-semicolon  # every variant twice, each time in a fresh VM
+    python3 -m data_engine.lab open nginx-missing-semicolon # a root shell in the broken VM, to look around
+    python3 -m data_engine.lab selftest                     # does the lab itself work?
 
 It ends with 0 if everything passed, 1 if something failed, 2 if it could not start, and 130 after Ctrl+C.
 """
@@ -10,31 +12,34 @@ It ends with 0 if everything passed, 1 if something failed, 2 if it could not st
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import signal
 import sys
 import tempfile
-import threading
-import time
+import termios
+import tty
 from collections.abc import Callable, Iterator
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 
 from data_engine.catalog import CATEGORIES, Case, CatalogError, cases, parse_catalog, parse_fault
-from data_engine.lab import tested
-from data_engine.lab.case import Failure, MachineError, try_case
+from data_engine.lab import selftest, tested
+from data_engine.lab.case import Failure, MachineError, bring_to, try_case
 from data_engine.lab.images import NAMES, NotBuilt, build, image
-from data_engine.lab.machine import TOOLS, VM, stop_all
+from data_engine.lab.machine import TOOLS, VM
+from data_engine.lab.runner import SIGNALS, Job, run_all
 from linux_ai.domain.shorten import safe
 
 GB = 1 << 30
 MACHINES = 4  # at once, and fewer if there is less than 1 GB of free memory for each
 DISK_SPACE = 10 * GB  # each machine writes its changes into a temporary file
 MEMINFO = Path("/proc/meminfo")
+OPEN_SECONDS = 28_800  # 8 hours: how long a machine of `open` lives at most
+KEYBOARD, SCREEN = 0, 1
 PROGRAMS = ("qemu-system-x86_64", *TOOLS)
-SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)  # Ctrl+C, `kill`, and a closed terminal
 
 
 class CantStart(Exception):
@@ -49,23 +54,23 @@ class _Recipe:
     text: str  # as it is tested: the file may change meanwhile
     cases: tuple[Case, ...]
     times: int  # how often each case runs
-    results: list[tuple[int, Failure | None]] = field(default_factory=list)
-    start: float | None = None  # of its first machine
-    end: float = 0.0  # of its last machine
+    jobs: list[tuple[int, Job]] = field(default_factory=list)  # each with the number of its variant
 
     @property
-    def runs(self) -> int:
-        return len(self.cases) * self.times
-
-    @property
-    def passed(self) -> int:
-        return sum(failure is None for _, failure in self.results)
+    def failures(self) -> list[tuple[int, Failure]]:
+        found = []
+        for number, job in sorted(self.jobs, key=lambda one: one[0]):
+            if isinstance(job.result, MachineError):
+                found.append((number, Failure(1, "start", f"the machine failed: {job.result}")))
+            elif isinstance(job.result, Failure):
+                found.append((number, job.result))
+        return found
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        return _build(args) if args.command == "build" else _try(args)
+        return {"build": _build, "try": _try, "open": _open, "selftest": _selftest}[args.command](args)
     except (CantStart, NotBuilt, CatalogError) as error:
         code, text = 2, str(error)
     except MachineError as error:
@@ -89,6 +94,12 @@ def _parser() -> argparse.ArgumentParser:
     command.add_argument("--variant", type=int, metavar="N", help="only this variant")
     command.add_argument("--once", action="store_true", help="run each variant once, for a first look")
     command.add_argument("--record", action="store_true", help="mark each recipe that passed as tested")
+    command = commands.add_parser("open", help="a root shell in a VM of one recipe, to look around")
+    command.add_argument("ids", nargs=1, metavar="ID", help="a recipe, such as nginx-missing-semicolon")
+    command.add_argument("--variant", type=int, default=1, metavar="N", help="this variant instead of the first")
+    command.add_argument("--at", choices=("healthy", "broken", "repaired"), default="broken", help="broken if not given")
+    command.set_defaults(category=None, all=False, once=True)
+    commands.add_parser("selftest", help="check the lab itself: does it notice bad recipes, is a VM closed off?")
     return parser
 
 
@@ -105,12 +116,76 @@ def _try(args: argparse.Namespace) -> int:
     recipes = _chosen(args)
     images = _images(recipes)
     _check_computer()
-    _run_all(recipes, images, _machines(), lambda recipe: _finished(recipe, args.record))
-    failed = [recipe.id for recipe in recipes if recipe.passed < recipe.runs]
+    for recipe in recipes:
+        recipe.jobs = [
+            (case.number, Job(images[case.vm], partial(try_case, case)))
+            for _ in range(recipe.times) for case in recipe.cases
+        ]
+
+    def done(job: Job) -> None:
+        recipe = next(recipe for recipe in recipes if any(job is one for _, one in recipe.jobs))
+        if all(one.over for _, one in recipe.jobs):
+            _finished(recipe, args.record)
+
+    _run_all([job for recipe in recipes for _, job in recipe.jobs], done)
+    failed = [recipe.id for recipe in recipes if recipe.failures]
     if len(recipes) > 1:
         names = f" Failed: {', '.join(failed)}" if failed else ""
         print(f"\n{len(recipes) - len(failed)} of {len(recipes)} recipes passed.{names}")
     return 1 if failed else 0
+
+
+def _open(args: argparse.Namespace) -> int:
+    (recipe,) = _chosen(args)
+    (case,) = recipe.cases
+    if args.at == "repaired" and not case.fix:
+        raise CantStart(f"{case.id} is a trap: there is nothing to repair")
+    if not (os.isatty(KEYBOARD) and os.isatty(SCREEN)):
+        raise CantStart("open needs a terminal")
+    disk = _images([recipe])[case.vm]
+    _check_computer()
+    _machines()  # is there memory for one?
+    print(f"{case.id}, variant {case.number}: starting a fresh machine ...", flush=True)
+    with VM(disk, terminal=True, most_seconds=OPEN_SECONDS) as vm:
+        failure = bring_to(case, vm, args.at)
+        if failure is not None:
+            print("\n".join([f"Step {failure.step}, {failure.moment}, went wrong:", *_details(failure)]))
+        print(f"You are root in the {args.at} machine. `exit` or Ctrl+] deletes it.", flush=True)
+        size = shutil.get_terminal_size()
+        with _raw(KEYBOARD):
+            vm.shell(KEYBOARD, SCREEN, os.environ.get("TERM", "xterm"), size.lines, size.columns)
+    print("\nThe machine is deleted.")
+    return 0
+
+
+@contextmanager
+def _raw(terminal: int) -> Iterator[None]:
+    """Give every key to the machine, also Ctrl+C. Afterwards the terminal is as it was."""
+    before = termios.tcgetattr(terminal)
+    tty.setraw(terminal)
+    try:
+        yield
+    finally:
+        termios.tcsetattr(terminal, termios.TCSADRAIN, before)
+
+
+def _selftest(_: argparse.Namespace) -> int:
+    _check_computer()
+    disk = image("base")
+    jobs = [Job(disk, check.work) for check in selftest.CHECKS]
+    names = [check.name for check in selftest.CHECKS]
+    good = 0
+
+    def done(job: Job) -> None:
+        nonlocal good
+        problem = f"the machine failed: {job.result}" if isinstance(job.result, MachineError) else job.result
+        name = names[next(number for number, one in enumerate(jobs) if one is job)]
+        good += problem is None
+        print(f"ok    {name}" if problem is None else f"FAIL  {name}: {safe(str(problem))}", flush=True)
+
+    _run_all(jobs, done)
+    print(f"\n{good} of {len(jobs)} checks are ok")
+    return 0 if good == len(jobs) else 1
 
 
 def _chosen(args: argparse.Namespace) -> list[_Recipe]:
@@ -169,80 +244,31 @@ def _machines() -> int:
     return min(MACHINES, fitting)
 
 
-def _run_all(
-    recipes: list[_Recipe], images: dict[str, Path], machines: int, finished: Callable[[_Recipe], None],
-) -> None:
-    """Run every case, each in its own fresh VM. `finished` is called when the last run of a recipe is over."""
-    total = sum(recipe.runs for recipe in recipes)
-    runner = _Runner()
-    futures: dict[Future[Failure | None], tuple[_Recipe, Case]] = {}
-    with ThreadPoolExecutor(machines) as pool, runner.stopped_after_an_error():
-        for recipe in recipes:
-            for _ in range(recipe.times):
-                for case in recipe.cases:
-                    futures[pool.submit(runner.run, recipe, case, images[case.vm])] = recipe, case
-        for done, future in enumerate(as_completed(futures), start=1):
-            recipe, case = futures[future]
-            recipe.results.append((case.number, future.result()))
-            _progress("")
-            if len(recipe.results) == recipe.runs:
-                finished(recipe)
-            _progress(f"{done} of {total} runs done" if done < total else "")
+def _run_all(jobs: list[Job], done: Callable[[Job], None]) -> None:
+    """Do every job, and count them for the person who waits."""
+    over = 0
 
+    def count(job: Job) -> None:
+        nonlocal over
+        over += 1
+        _progress("")
+        done(job)
+        _progress(f"{over} of {len(jobs)} runs done" if over < len(jobs) else "")
 
-class _Runner:
-    """Runs cases in several threads, and can end them all. It keeps its own list of who is running: after
-    a Ctrl+C at the wrong moment, the thread pool may not know about a thread that it started."""
-
-    def __init__(self) -> None:
-        self._running: set[int] = set()
-        self._stopping = threading.Event()
-
-    def run(self, recipe: _Recipe, case: Case, disk: Path) -> Failure | None:
-        self._running.add(threading.get_ident())
-        try:
-            if self._stopping.is_set():  # looked at after signing in, so that no machine can slip through
-                raise MachineError("it was stopped")
-            if recipe.start is None:
-                recipe.start = time.monotonic()
-            with VM(disk) as vm:
-                return try_case(case, vm)
-        except MachineError as error:
-            return Failure(1, "start", f"the machine failed: {error}")
-        finally:
-            recipe.end = time.monotonic()
-            self._running.discard(threading.get_ident())
-
-    @contextmanager
-    def stopped_after_an_error(self) -> Iterator[None]:
-        """After Ctrl+C or an error, end and delete every machine before going on."""
-        try:
-            yield
-        except BaseException:
-            before = {number: signal.signal(number, signal.SIG_IGN) for number in SIGNALS}  # a second one has to wait
-            try:
-                self._stopping.set()  # what still waits for its turn ends at once
-                while self._running:
-                    stop_all()  # again and again: one may have been about to start
-                    time.sleep(0.05)
-            finally:
-                for number, handler in before.items():
-                    signal.signal(number, handler)
-            raise
+    run_all(jobs, _machines(), count)
 
 
 def _finished(recipe: _Recipe, record: bool) -> None:
     print("\n".join(_report(recipe)), flush=True)
-    if record and recipe.passed == recipe.runs:
+    if record and not recipe.failures:
         tested.record(recipe.id, recipe.text)
         print(f"{recipe.id}: recorded as tested", flush=True)
 
 
 def _report(recipe: _Recipe) -> list[str]:
     same: dict[tuple[int, Failure], list[Failure]] = {}  # two runs that fail in the same way are shown once
-    for number, failure in sorted(recipe.results, key=lambda result: result[0]):
-        if failure is not None:
-            same.setdefault((number, replace(failure, result=None)), []).append(failure)
+    for number, failure in recipe.failures:
+        same.setdefault((number, replace(failure, result=None)), []).append(failure)
     lines = []
     for (number, failure), all_of_them in same.items():
         lines.append(
@@ -251,8 +277,9 @@ def _report(recipe: _Recipe) -> list[str]:
         )
         lines += _details(all_of_them[0])
     variants = "1 variant" if len(recipe.cases) == 1 else f"{len(recipe.cases)} variants"
-    seconds = _time(recipe.end - recipe.start)
-    lines.append(f"{recipe.id}   {variants}   {recipe.passed} of {recipe.runs} runs passed   {seconds}")
+    runs = len(recipe.jobs)
+    seconds = _time(max(job.end for _, job in recipe.jobs) - min(job.start for _, job in recipe.jobs))
+    lines.append(f"{recipe.id}   {variants}   {runs - len(recipe.failures)} of {runs} runs passed   {seconds}")
     return lines
 
 

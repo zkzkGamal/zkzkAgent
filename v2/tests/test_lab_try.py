@@ -1,10 +1,12 @@
 """The lab's command line (Phase 4 design §9), with pretend machines. No VM is started and no recipe is run."""
 
 import collections
+import contextlib
 import json
 import os
 import re
 import signal
+import termios
 import threading
 import time
 import types
@@ -13,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from data_engine.lab import __main__ as lab
-from data_engine.lab import tested
+from data_engine.lab import runner, selftest, tested
 from data_engine.lab.case import MachineError, Result
 from data_engine.lab.images import NotBuilt
 from pretend_machine import PretendMachine
@@ -22,7 +24,7 @@ GB = 1 << 30
 
 
 class PretendVM(PretendMachine):
-    """Stands in for lab.VM. `started` holds every machine, in order."""
+    """Stands in for the VM of lab/machine.py. `started` holds every machine, in order."""
 
     started = []
     most = 0
@@ -77,7 +79,7 @@ def data(monkeypatch, tmp_path):
     (tmp_path / "meminfo").write_text("MemTotal: 16000000 kB\nMemAvailable:    8000000 kB\n")
     monkeypatch.setattr(tested, "FOLDER", tmp_path)
     monkeypatch.setattr(lab, "MEMINFO", tmp_path / "meminfo")
-    monkeypatch.setattr(lab, "VM", PretendVM)
+    monkeypatch.setattr(runner, "VM", PretendVM)
     monkeypatch.setattr(PretendVM, "started", [])
     monkeypatch.setattr(PretendVM, "most", 0)
     real = lab.image
@@ -332,7 +334,7 @@ def stoppable(data, monkeypatch):
 
     monkeypatch.setattr(PretendVM, "__enter__", enter)
     monkeypatch.setattr(PretendVM, "run", run)
-    monkeypatch.setattr(lab, "stop_all", stop_all)
+    monkeypatch.setattr(runner, "stop_all", stop_all)
     return data
 
 
@@ -362,7 +364,7 @@ def test_ctrl_c_while_the_machines_are_being_started(data, monkeypatch):
     """Then Python's pool may lose sight of a thread that already started a machine."""
     running = threading.Event()
 
-    class Interrupted(lab.ThreadPoolExecutor):
+    class Interrupted(runner.ThreadPoolExecutor):
         def submit(self, *args):
             super().submit(*args)
             assert running.wait(10)
@@ -375,11 +377,107 @@ def test_ctrl_c_while_the_machines_are_being_started(data, monkeypatch):
         assert vm.ended.wait(5), "nobody stopped this machine"
         raise MachineError("it ended")
 
-    monkeypatch.setattr(lab, "ThreadPoolExecutor", Interrupted)
+    monkeypatch.setattr(runner, "ThreadPoolExecutor", Interrupted)
     monkeypatch.setattr(PretendVM, "run", run)
-    monkeypatch.setattr(lab, "stop_all", lambda: [vm.ended.set() for vm in PretendVM.started])
+    monkeypatch.setattr(runner, "stop_all", lambda: [vm.ended.set() for vm in PretendVM.started])
     assert lab.main(["try", "web-gone"]) == 130
     assert len(PretendVM.started) == 1 and PretendVM.started[0].ended.is_set() and not PretendVM.started[0].on
+
+
+def test_selftest(data, capsys, monkeypatch):
+    def checks(*found):
+        return [selftest.Check(f"check {number}", lambda vm, one=one: one) for number, one in enumerate(found)]
+
+    monkeypatch.setattr(selftest, "CHECKS", checks(None, None))
+    assert lab.main(["selftest"]) == 0
+    printed = capsys.readouterr().out
+    assert sorted(printed.splitlines()[:2]) == ["ok    check 0", "ok    check 1"]
+    assert printed.endswith("\n2 of 2 checks are ok\n")
+    assert [vm.disk for vm in PretendVM.started] == [Path("base.qcow2")] * 2
+
+    monkeypatch.setattr(selftest, "CHECKS", checks(None, "it \x1b[2Jpassed"))
+    assert lab.main(["selftest"]) == 1
+    printed = capsys.readouterr().out
+    assert "FAIL  check 1: it \\x1b[2Jpassed\n" in printed and "1 of 2 checks are ok" in printed
+
+
+def test_selftest_counts_a_machine_that_fails(data, capsys, monkeypatch):
+    def fail(vm):
+        raise MachineError("it ended")
+
+    monkeypatch.setattr(selftest, "CHECKS", [selftest.Check("check 1", fail)])
+    assert lab.main(["selftest"]) == 1
+    assert "FAIL  check 1: the machine failed: it ended\n" in capsys.readouterr().out
+
+
+@pytest.fixture
+def looks(data, monkeypatch):
+    """A person at a terminal. `looks` holds what each shell was: its machine's options, facts and terminal."""
+    looks = []
+
+    class OpenVM(PretendVM):
+        def __init__(self, disk, **options):
+            super().__init__(disk)
+            self.options = options
+
+        def shell(self, *terminal):
+            looks.append((self.options, set(self.facts), terminal))
+
+    monkeypatch.setattr(lab, "VM", OpenVM)
+    monkeypatch.setattr(lab, "_raw", lambda keyboard: contextlib.nullcontext())
+    monkeypatch.setattr(lab.os, "isatty", lambda file: True)
+    monkeypatch.setattr(lab.shutil, "get_terminal_size", lambda: os.terminal_size((111, 33)))
+    monkeypatch.setenv("TERM", "xterm-256color")
+    return looks
+
+
+@pytest.mark.parametrize("words, facts", [
+    ([], {"a"}), (["--at", "healthy"], {"a", "site"}), (["--at", "repaired", "--variant", "2"], {"b", "site"}),
+])
+def test_open(looks, capsys, words, facts):
+    assert lab.main(["open", "web-gone", *words]) == 0
+    assert looks == [({"terminal": True, "most_seconds": 28_800}, facts, (0, 1, "xterm-256color", 33, 111))]
+    printed = capsys.readouterr().out
+    moment = words[1] if words else "broken"
+    assert f"You are root in the {moment} machine. `exit` or Ctrl+] deletes it." in printed
+    assert printed.endswith("The machine is deleted.\n") and not PretendVM.started[0].on
+
+
+def test_open_shows_a_failure_and_still_lets_you_look(data, looks, capsys):
+    (data / "faults" / "web-gone.json").write_text(recipe("web-gone", inject=["unset site", "end 4"]))
+    assert lab.main(["open", "web-gone"]) == 0
+    assert "Step 4, inject, went wrong:\n  line 2 of inject ended with 4:\n    end 4\n" in capsys.readouterr().out
+    assert len(looks) == 1
+
+
+@pytest.mark.parametrize("words, message", [
+    (["web-gome"], "unknown type: web-gome"), (["web-gone", "--variant", "4"], "web-gone has the variants 1 to 3"),
+    (["web-trap", "--at", "repaired"], "web-trap is a trap: there is nothing to repair"),
+])
+def test_a_wrong_open_starts_nothing(data, looks, capsys, words, message):
+    trap = json.loads(recipe("web-trap", fix=[], check=[]))
+    (data / "faults" / "web-trap.json").write_text(json.dumps(trap))
+    catalog = (data / "catalog.json").read_text().replace("\n]}", ",\n" + json.dumps({**entry("web-trap"), "kind": "trap"}) + "\n]}")
+    (data / "catalog.json").write_text(catalog)
+    assert lab.main(["open", *words]) == 2
+    assert capsys.readouterr().err == f"lab: {message}\n" and PretendVM.started == []
+
+
+def test_open_needs_a_terminal(looks, capsys, monkeypatch):
+    monkeypatch.setattr(lab.os, "isatty", lambda file: file == 0)
+    assert lab.main(["open", "web-gone"]) == 2
+    assert "open needs a terminal" in capsys.readouterr().err and PretendVM.started == []
+
+
+def test_the_terminal_is_as_before_afterwards():
+    ours, theirs = os.openpty()
+    before = termios.tcgetattr(theirs)
+    with pytest.raises(MachineError), lab._raw(theirs):
+        assert not termios.tcgetattr(theirs)[3] & (termios.ECHO | termios.ISIG)  # Ctrl+C goes into the machine
+        raise MachineError("it ended")
+    assert termios.tcgetattr(theirs) == before
+    os.close(ours)
+    os.close(theirs)
 
 
 def test_build(data, capsys, monkeypatch):
@@ -412,7 +510,7 @@ def test_a_person_who_waits_sees_a_counter(data, capsys, monkeypatch):
 def test_the_time_is_of_one_recipe(data, capsys, monkeypatch):
     """The second recipe waits for the first, and that is not its fault. The pretend clock: 100 s for each machine."""
     clock = types.SimpleNamespace(monotonic=lambda: 100 * len(PretendVM.started), sleep=time.sleep)
-    monkeypatch.setattr(lab, "time", clock)
+    monkeypatch.setattr(runner, "time", clock)
     (data / "meminfo").write_text("MemAvailable: 1100000 kB\n")  # one machine at a time
     assert lab.main(["try", "web-gone", "ssh-gone", "--once"]) == 0
     printed = capsys.readouterr().out

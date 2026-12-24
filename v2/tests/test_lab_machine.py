@@ -1,6 +1,7 @@
 """Starting, using and deleting a VM (Phase 4 design §7 and §8), with a stand-in for QEMU: CI has no VMs."""
 
 import os
+import select
 import sys
 import threading
 import time
@@ -29,7 +30,7 @@ def start(monkeypatch, tmp_path):
 
     def start(mode="normal"):
         monkeypatch.setattr(machine, "command", lambda vm: fake(vm, mode))
-        return machine.VM(tmp_path / "image.qcow2")
+        return machine.VM(tmp_path / "image.qcow2", terminal=mode == "with a terminal")
 
     yield start
     machine.stop_all()
@@ -119,6 +120,98 @@ def test_stop_all_ends_every_machine(start):
     assert first.process.poll() is not None and second.process.poll() is not None
     assert not first.folder.exists() and not second.folder.exists()
     first.__exit__(None, None, None)  # a second stop does no harm
+
+
+def test_stop_waits_until_the_machine_has_disappeared(start, monkeypatch):
+    """QEMU isn't our own child, `timeout` is. Killed, it stays for a moment."""
+    real, signals = os.killpg, []
+
+    def killpg(group, number):
+        signals.append(number)
+        if number == 0 and signals.count(0) > 3:
+            raise ProcessLookupError
+        if number != 0:
+            real(group, number)
+
+    monkeypatch.setattr(machine.os, "killpg", killpg)
+    with start():
+        pass
+    assert signals == [machine.signal.SIGKILL, 0, 0, 0, 0]
+
+
+class Person:
+    """Types on a pretend keyboard and reads a pretend screen."""
+
+    def __init__(self, vm):
+        self.vm = vm
+        self.keyboard, self.keys = os.pipe()
+        self.printed, self.screen = os.pipe()
+        self.problems = []
+        self.thread = threading.Thread(target=self._look_around, daemon=True)
+        self.thread.start()
+
+    def _look_around(self):
+        try:
+            self.vm.shell(self.keyboard, self.screen, "xterm", 24, 80)
+        except MachineError as error:
+            self.problems.append(str(error))
+
+    def types(self, keys, and_sees):
+        os.write(self.keys, keys)
+        seen = b""
+        while and_sees not in seen:
+            assert select.select([self.printed], [], [], 5)[0], f"only {seen!r}"
+            seen += os.read(self.printed, 4096)
+
+    def is_done(self):
+        self.thread.join(5)
+        assert not self.thread.is_alive()
+        for file in (self.keyboard, self.keys, self.printed, self.screen):
+            os.close(file)
+        return self.problems
+
+
+def test_a_person_looks_around(start):
+    with start("with a terminal") as vm:
+        person = Person(vm)
+        person.types(b"hello", and_sees=b"xterm 24 80\nHELLO")
+        person.types(b"\x03", and_sees=b"\x03")  # Ctrl+C is for the program in the VM
+        person.types(b"exit", and_sees=b"bye\n")
+        assert person.is_done() == []
+        assert vm.run("after", 180).output == "after"
+
+
+def test_a_restart_brings_a_new_shell(start):
+    with start("with a terminal") as vm:
+        person = Person(vm)
+        person.types(b"reboot", and_sees=b"bye\nxterm 24 80\n")
+        person.types(b"exit", and_sees=b"bye\n")
+        assert person.is_done() == [] and vm.boot == "boot-2"
+
+
+@pytest.mark.parametrize("keys", [b"\x1d", b"abc\x1d", b"poweroff"])
+def test_other_ways_out(start, keys):
+    with start("with a terminal") as vm:
+        person = Person(vm)
+        person.types(b"hello", and_sees=b"HELLO")
+        os.write(person.keys, keys)
+        assert person.is_done() == []
+
+
+def test_the_end_of_the_keyboard_is_a_way_out(start):
+    with start("with a terminal") as vm:
+        person = Person(vm)
+        person.types(b"hello", and_sees=b"HELLO")
+        os.close(person.keys)
+        person.thread.join(5)
+        assert not person.thread.is_alive()
+
+
+def test_only_open_gives_the_machine_a_second_channel():
+    assert "linux-ai.shell" not in " ".join(words())
+    given = " ".join(words(terminal=True))
+    assert "-chardev pipe,id=shell,path=/work/shell -device virtserialport,chardev=shell,name=linux-ai.shell" in given
+    assert "restrict=on" in given
 
 
 def words(**options):

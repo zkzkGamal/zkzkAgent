@@ -1,11 +1,14 @@
 """The small program inside the VM (Phase 4 design §7). Here it only gets harmless lines, and it never starts by itself."""
 
+import json
 import os
+import select
 import signal
 import subprocess
 import sys
 import threading
 import time
+import tty
 from pathlib import Path
 
 import pytest
@@ -115,3 +118,108 @@ def test_a_line_that_takes_too_long():
 def test_an_endless_line_does_not_fill_the_memory():
     ran = inside.run("yes", 0.5)
     assert ran["note"] == "no answer after 0.5 seconds" and len(ran["output"]) == 4_000
+
+
+@pytest.fixture
+def terminal(monkeypatch, tmp_path):
+    """Type into the shell of `lab open`, and get its answer and all it printed. The channel is a pretend one.
+
+    talk(keys, "text", more keys): as a person does it, the later keys are typed when the text shows on the screen."""
+    monkeypatch.setitem(inside.ENVIRONMENT, "HOME", str(tmp_path))
+    (tmp_path / ".bash_profile").write_text("PS1='your turn> '\n")
+    ours, theirs = os.openpty()
+    tty.setraw(theirs)
+    answers = []
+
+    def talk(keys, *later):
+        look = lambda: answers.append(inside.shell("xterm", 33, 111, port=os.ttyname(theirs)))
+        shell = threading.Thread(target=look, daemon=True)
+        shell.start()
+        os.write(ours, keys)
+        printed, seen, deadline = b"", 0, time.monotonic() + 20
+        while shell.is_alive() or select.select([ours], [], [], 0.1)[0]:
+            assert time.monotonic() < deadline, f"it hangs after {printed!r}"
+            if select.select([ours], [], [], 0.1)[0]:
+                printed += os.read(ours, 65_536)
+            if later and later[0].encode() in printed[seen:]:
+                seen = len(printed)
+                os.write(ours, later[1])
+                later = later[2:]
+        return answers[-1], printed.decode()
+
+    yield talk
+    os.close(ours)
+    os.close(theirs)
+
+
+def test_the_shell_is_a_real_terminal(terminal):
+    answer, printed = terminal(b"stty size; tty; echo $TERM $((40 + 2)); pwd\nexit 3\n")
+    assert answer == {"code": 3, "output": ""}
+    assert "33 111" in printed and "/dev/pts/" in printed and "xterm 42" in printed
+
+
+def test_ctrl_c_in_the_shell_ends_only_the_command(terminal):
+    start = time.monotonic()
+    # `sh` says when it runs: while bash is still starting a command, it doesn't handle Ctrl+C well
+    running = b"sh -c 'echo go$((1 + 1)); sleep 30'\n"
+    answer, printed = terminal(running, "go2\r", b"\x03", "your turn> ", b"echo still $((40 + 2))\nexit\n")
+    assert "still 42" in printed and time.monotonic() - start < 10
+
+
+def test_the_last_lines_before_exit_are_shown(terminal):
+    _, printed = terminal(b"exec seq 3000\n")
+    assert printed.endswith("2999\r\n3000\r\n")
+
+
+def test_what_waits_when_the_shell_has_ended_is_shown():
+    """One read doesn't get all that a terminal holds."""
+    (screen, program), (person, port) = os.openpty(), os.openpty()
+    tty.setraw(program)
+    tty.setraw(port)
+    ended = os.pipe()
+    os.close(ended[1])  # now the other end is ready to read, like the pidfd of a shell that has ended
+    shown = bytearray()
+
+    def read():
+        while len(shown) < 12_000 and select.select([person], [], [], 2)[0]:
+            shown.extend(os.read(person, 65_536))
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    threading.Thread(target=os.write, args=(program, b"x" * 12_000), daemon=True).start()
+    with open(os.ttyname(port), "r+b", buffering=0) as channel:
+        select.select([screen], [], [], 5)
+        inside._connect(screen, channel, ended[0])
+    reader.join(10)
+    assert len(shown) == 12_000
+    for fd in (screen, program, person, port, ended[0]):
+        os.close(fd)
+
+
+def test_the_shell_ends_although_a_program_goes_on_printing(terminal):
+    start = time.monotonic()
+    answer, _ = terminal(b"(while sleep 0.01; do echo noise || exit; done) & exit 0\n")  # it ends with its terminal
+    assert answer["code"] == 0 and time.monotonic() - start < 4
+
+
+def test_a_shell_can_be_asked_for(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(inside, "shell", lambda **words: asked.append(words) or {"code": 0, "output": ""})
+    monkeypatch.setattr(inside, "run", lambda line, seconds: (_ for _ in ()).throw(EOFError))  # how this test ends it
+    monkeypatch.setattr(inside, "BOOT_FILE", str(tmp_path / "boot"))
+    (tmp_path / "boot").write_text("boot-1\n")
+    ours, theirs = os.openpty()
+    tty.setraw(theirs)
+    serve = lambda: pytest.raises(EOFError, inside.serve, "linux-ai-1", os.ttyname(theirs))
+    serving = threading.Thread(target=serve, daemon=True)
+    serving.start()
+    lines = os.fdopen(ours, "r+b", buffering=0)
+    assert json.loads(lines.readline()) == {"ready": "linux-ai-1", "boot": "boot-1"}
+    lines.write(b'{"id": 7, "terminal": {"term": "xterm", "rows": 24, "columns": 80}}\n')
+    assert json.loads(lines.readline()) == {"id": 7, "code": 0, "output": ""}
+    assert asked == [{"term": "xterm", "rows": 24, "columns": 80}]
+    lines.write(b'{"id": 8, "line": "true", "seconds": 1}\n')  # and it goes on with normal lines
+    serving.join(5)
+    assert not serving.is_alive()
+    lines.close()
+    os.close(theirs)
