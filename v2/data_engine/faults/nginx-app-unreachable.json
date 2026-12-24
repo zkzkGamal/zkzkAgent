@@ -6,7 +6,7 @@
   ],
   "vm": "base",
   "packages": ["nginx", "curl", "python3"],
-  "restart": [],
+  "restart": ["setup", "fix"],
   "setup": [
     "mkdir -p {{folder}}",
     "echo 'It works' > {{folder}}/index.html",
@@ -19,17 +19,18 @@
   ],
   "inject": [
     "sed -i 's/127.0.0.1:{{app_port}}/127.0.0.1:{{wrong_port}}/' /etc/nginx/sites-available/{{app}}",
-    "systemctl reload nginx"
+    "systemctl reload nginx",
+    "sleep 2"
   ],
   "symptom": [
-    "! curl -sf -o /dev/null --max-time 10 http://127.0.0.1:{{port}}/"
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/"
   ],
   "fix": [
     "sed -i 's/127.0.0.1:{{wrong_port}}/127.0.0.1:{{app_port}}/' /etc/nginx/sites-available/{{app}}",
     "systemctl reload nginx"
   ],
   "check": [
-    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'"
   ],
   "keep": [
     "systemctl is-active --quiet {{app}}",

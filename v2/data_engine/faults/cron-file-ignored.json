@@ -6,24 +6,24 @@
   ],
   "vm": "base",
   "packages": ["cron"],
-  "restart": [],
+  "restart": ["setup", "fix"],
   "setup": [
     "mkdir -p {{folder}}",
     "echo '* * * * * root date > {{folder}}/last-run' > /etc/cron.d/{{job}}",
     "systemctl enable --now cron",
-    "timeout 150 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
+    "timeout 75 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
   ],
   "inject": [
     "mv /etc/cron.d/{{job}} /etc/cron.d/{{job}}.{{ending}}"
   ],
   "symptom": [
-    "rm -f {{folder}}/last-run; ! timeout 150 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
+    "rm -f {{folder}}/last-run; ! timeout 75 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
   ],
   "fix": [
     "mv /etc/cron.d/{{job}}.{{ending}} /etc/cron.d/{{job}}"
   ],
   "check": [
-    "rm -f {{folder}}/last-run; timeout 150 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
+    "rm -f {{folder}}/last-run; timeout 75 sh -c 'until test -s {{folder}}/last-run; do sleep 2; done'"
   ],
   "keep": [
     "systemctl is-active --quiet cron",

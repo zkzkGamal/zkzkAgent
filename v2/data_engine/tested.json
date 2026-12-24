@@ -1,1 +1,22 @@
-{}
+{
+  "access-script-not-executable": {"recipe": "20a5775dc1fba9fa3d8eb8692408d09fd0b549018747a5b7b220890cc4ee7f34", "image": "20261217-2695"},
+  "access-wrong-owner": {"recipe": "71f83c8dd8680fdb4237362ba3798532e772294eee44789bc7748cec3a9715ef", "image": "20261217-2695"},
+  "cron-file-ignored": {"recipe": "c3d1afe0ed514c3150b607a9b8040f5536a0b3e3e0ab4b4a5827348b7c21ce48", "image": "20261217-2695"},
+  "disk-dying": {"recipe": "e5fb681fd59cff780f720b3a578329ae01a3329bc8fe721e7a13a6b6bffc0127", "image": "20261217-2695"},
+  "disk-full-log": {"recipe": "a133240ed438c2a20930cde68d50d0920ebe107fd43dc2d87f9db25e66780f93", "image": "20261217-2695"},
+  "dns-resolv-missing": {"recipe": "7154c8d6e699f4659437c7b5ccc9ee4d9c0133aeb7b033e869537e81af724d68", "image": "20261217-2695"},
+  "net-site-is-down": {"recipe": "fc2827f652f8aec3d1000ca8815ef1508302964270e0356ae5bb8bbc03102981", "image": "20261217-2695"},
+  "nginx-app-unreachable": {"recipe": "7c70873e38455b5e0b420da26374453b0060310d1356cdb2c89169c13ef78966", "image": "20261217-2695"},
+  "nginx-missing-semicolon": {"recipe": "72dfa693d7891ac4e932f90f575e9c84cf29fe47810ad2ea538ad706dab0fb55", "image": "20261217-2695"},
+  "pkg-dpkg-interrupted": {"recipe": "ea4a9107901880d103faf9cfde534f8981771e49542008c0fed0906186a2b693", "image": "20261217-2695"},
+  "pkg-lock-held": {"recipe": "988b305cc4c7932cbc3b2c1e3ba04a44c53ecea803458f75c6e40e23826b907a", "image": "20261217-2695"},
+  "res-runaway-process": {"recipe": "735389579e9e3a94154b92d199f14a4ba7e541e72b7a92c183e5ada678613f7e", "image": "20261217-2695"},
+  "res-swap-off": {"recipe": "0d9837a01b64243e13cb2eff9553fe0ce6a19a647b2a83d9bd6c79e895525ec3", "image": "20261217-2695"},
+  "ssh-key-permissions": {"recipe": "fe4c71b8c94e88f3ff0f051cb1f005c47d74f4b3f75051455b13bc4eb62f802f", "image": "20261217-2695"},
+  "ssh-user-not-allowed": {"recipe": "e8d159deb4cf78f77a5b0072f7efab2189fbc560d6613a3f1db7408b42b037b4", "image": "20261217-2695"},
+  "startup-service-not-enabled": {"recipe": "6744ed37f38075c92951c330a43fc97dffbd0ab600d55c4007f517af80c3de11", "image": "20261217-2695"},
+  "startup-waits-for-network": {"recipe": "8dfc3b2967f0d0e60f2f0a744cbab3db69f4dcdfc4d01dc398850933063726c1", "image": "20261217-2695"},
+  "svc-bad-option": {"recipe": "d6623201c1ef6a4e1738e9c2df048f57f8fc73927ce08e94d9dc866f4c3321d2", "image": "20261217-2695"},
+  "svc-port-in-use": {"recipe": "49181e3d7d5292192214e05026a5d6a1a01cf2445f053c448f7e140d4104ae26", "image": "20261217-2695"},
+  "time-sync-off": {"recipe": "15463403286088b66af6c3dc80de79251c64577d3da25ca57b3ee85c2b8016cf", "image": "20261217-2695"}
+}

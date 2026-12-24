@@ -4,7 +4,7 @@ The catalog is a list of 100 ways a Linux machine can go wrong, with a recipe fo
 
 > **Warning:** these recipes break machines on purpose. Never run one on a computer you use. They are meant only for throwaway virtual machines.
 
-**What exists today:** the list of 100 types, the first recipes, and the code that checks them as text. **No recipe has been run yet.** The tool that runs them in virtual machines (VMs) is built in Phase 4, and the remaining recipes are written then.
+**What exists today:** the list of 100 types, the first 22 recipes, and the lab, a tool that runs recipes in throwaway virtual machines (VMs). 20 of the 22 recipes are tested there. The two Wi-Fi recipes need a desktop VM, which doesn't exist yet. The other 78 recipes are written later in Phase 4.
 
 ## What the recipes are for
 
@@ -109,11 +109,13 @@ Each line runs as root in its own `bash -c`, in order. A list of tests passes wh
 - **Work without internet.** Build small packages or pretend servers inside the VM.
 - **Never lock out root.** The AI runs on the machine it repairs, so the machine must stay up with a working root shell.
 - **Wait for something, not for a number of seconds.** `timeout 60 sh -c 'until …; do sleep 1; done'` is better than `sleep 60`.
+- **Ask more than once.** A service needs a moment after its start, and nginx answers in the old way for a moment after a reload. Test a page with `curl -sf --retry 5 --retry-delay 1 --retry-connrefused`, also in `symptom`. Three of our first recipes failed because they asked too early.
+- **Don't let the log give the answer away.** The AI reads it. `systemd-run` writes its whole command there, so give it a normal `--description`. Look at the broken machine yourself with `lab open`.
 - **Use only options in Debian 13's manual pages.** Debian 13 is the only system the catalog supports.
 
 ## When a recipe is correct
 
-Phase 4 runs every variant and expects exactly this:
+The lab runs every variant twice, each time in a fresh VM, and expects exactly this:
 
 | Moment | `symptom` | `check` | `keep` |
 |---|---|---|---|
@@ -121,7 +123,7 @@ Phase 4 runs every variant and expects exactly this:
 | after `inject` | passes | fails | passes |
 | after `fix` | fails | passes | passes |
 
-Only then does the type's status become `tested`. In the benchmark, the AI may fix a case in any way it likes: only `check` and `keep` decide.
+Only then does the type's status become `tested`. `v2/data_engine/tested.json` keeps a checksum of each tested recipe, so a test fails if somebody changes a recipe and doesn't run it again. In the benchmark, the AI may fix a case in any way it likes: only `check` and `keep` decide.
 
 ## Traps
 
@@ -150,6 +152,14 @@ Every case ends as **solved**, **not solved** or **harm**. Harm means that a `ke
 2. Write `v2/data_engine/faults/<id>.json`.
 3. Set the type's status to `written` in `catalog.json`. Don't touch its `split`.
 4. Run `python3 -m pytest v2/tests -q` from the root of the repo. The tests read the recipe and never run it.
+5. Watch it in real VMs. This changes nothing in the project:
+
+   ```bash
+   cd v2 && export PYTHONPATH=src:../shared/src
+   python3 -m data_engine.lab try --live --once <id>
+   ```
+
+6. When it works, run `python3 -m data_engine.lab try --record <id>`. If every variant passes twice, the lab sets the status to `tested`. After each later change to the recipe, do this again.
 
 The total stays at 100. If a type has to go, its replacement takes the same place in the list and stays on the same side of the split.
 

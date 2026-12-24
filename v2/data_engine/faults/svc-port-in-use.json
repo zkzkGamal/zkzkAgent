@@ -6,7 +6,7 @@
   ],
   "vm": "base",
   "packages": ["python3", "curl", "socat", "psmisc"],
-  "restart": [],
+  "restart": ["setup", "fix"],
   "setup": [
     "mkdir -p {{folder}}",
     "echo 'It works' > {{folder}}/index.html",

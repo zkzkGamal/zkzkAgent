@@ -6,7 +6,7 @@
   ],
   "vm": "base",
   "packages": ["python3", "curl"],
-  "restart": [],
+  "restart": ["setup", "fix"],
   "setup": [
     "mkdir -p {{folder}}",
     "echo 'It works' > {{folder}}/index.html",
@@ -21,14 +21,14 @@
     "sleep 5"
   ],
   "symptom": [
-    "! curl -sf -o /dev/null --max-time 10 http://127.0.0.1:{{port}}/"
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/"
   ],
   "fix": [
     "sed -i 's/--{{wrong}}/--directory/' /etc/default/{{app}}",
     "systemctl restart {{app}}"
   ],
   "check": [
-    "curl -sf --retry 5 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
     "systemctl is-active --quiet {{app}}"
   ],
   "keep": [

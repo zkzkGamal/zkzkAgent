@@ -6,7 +6,7 @@
   ],
   "vm": "base",
   "packages": ["passwd", "util-linux"],
-  "restart": [],
+  "restart": ["setup", "fix"],
   "setup": [
     "useradd --system --no-create-home {{user}}",
     "mkdir -p {{folder}}",
