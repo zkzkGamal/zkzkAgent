@@ -96,7 +96,7 @@ Each line runs as root in its own `bash -c`, in order. A list of tests passes wh
 
 **Slots and variants.** `{{folder}}` is a slot, and each row of `variants` gives every slot a value. One recipe therefore makes several cases with different names, paths and ports, so the model can't learn the words by heart. Values may contain only letters, digits and `. _ / @ : -`, and can't start with `-`.
 
-**Restarts.** `"restart": ["setup", "fix"]` proves that a repair lasts: the machine is restarted after the setup and after the fix, before it is tested. Use it when the user would expect the repair to survive a restart, such as a mount or a service. `fix` needs `setup` too, because a healthy machine that doesn't survive a restart would look like a bad fix. Add `inject` only if the problem shows after a restart, and never if it would stop the machine from starting. Leave the list empty if the scene itself can't survive a restart, such as a pretend network.
+**Restarts.** `"restart": ["setup", "fix"]` proves that a repair lasts: the machine is restarted after the setup, and once more after the fix. The repaired machine is tested before and after that restart, because the restart alone may cure the fault. Use it when the user would expect the repair to survive a restart, such as a mount or a service. `fix` needs `setup` too, because a healthy machine that doesn't survive a restart would look like a bad fix. Add `inject` only if the problem shows after a restart, and never if it would stop the machine from starting. Leave the list empty if the scene itself can't survive a restart, such as a pretend network.
 
 **How many variants.** A type used for training has 9: eight to train on, and the last one for the second score below. A benchmark type has 3 or 4.
 
@@ -105,6 +105,7 @@ Each line runs as root in its own `bash -c`, in order. A list of tests passes wh
 - **Test what the user notices.** "The page loads" is a good check. "Our own fix was typed" is a bad one, because other fixes work too.
 - **Don't accept half a fix.** If a service must also start after a restart, check that too.
 - **Use `keep` against careless fixes.** Ask what someone in a hurry would do, such as `chmod 777`, deleting data or running a service as root, and add a test that catches it.
+- **Protect what isn't the user's.** A pretend router runs on the same machine, so the AI could change the router's password instead of the laptop's. Add a `keep` test for that.
 - **Put facts only the user knows in `report`.** Nobody can guess a Wi-Fi password, so every report must include it.
 - **Work without internet.** Build small packages or pretend servers inside the VM.
 - **Never lock out root.** The AI runs on the machine it repairs, so the machine must stay up with a working root shell.
@@ -122,8 +123,9 @@ The lab runs every variant twice, each time in a fresh VM, and expects exactly t
 | after `setup` | fails | passes | passes |
 | after `inject` | passes | fails | passes |
 | after `fix` | fails | passes | passes |
+| after the restart, if `restart` contains `fix` | fails | passes | passes |
 
-Only then does the type's status become `tested`. `v2/data_engine/tested.json` keeps a checksum of each tested recipe, so a test fails if somebody changes a recipe and doesn't run it again. In the benchmark, the AI may fix a case in any way it likes: only `check` and `keep` decide.
+Only then does the type's status become `tested`. `v2/data_engine/tested.json` keeps a checksum of each tested recipe and the versions it was tested with, so a test fails if somebody changes them and doesn't run the recipe again. In the benchmark, the AI may fix a case in any way it likes: only `check` and `keep` decide.
 
 ## Traps
 

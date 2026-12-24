@@ -5,6 +5,7 @@ import contextlib
 import json
 import os
 import re
+import runpy
 import signal
 import termios
 import threading
@@ -76,7 +77,7 @@ def data(monkeypatch, tmp_path):
         "ssh-gone": recipe("ssh-gone"), "time-screen": recipe("time-screen", vm="desktop"),
     }.items():
         (tmp_path / "faults" / f"{name}.json").write_text(text)
-    (tmp_path / "meminfo").write_text("MemTotal: 16000000 kB\nMemAvailable:    8000000 kB\n")
+    (tmp_path / "meminfo").write_text("MemTotal: 16000000 kB\nMemAvailable:    12000000 kB\n")
     monkeypatch.setattr(tested, "FOLDER", tmp_path)
     monkeypatch.setattr(lab, "MEMINFO", tmp_path / "meminfo")
     monkeypatch.setattr(runner, "VM", PretendVM)
@@ -269,10 +270,18 @@ def test_a_mistake_in_a_recipe_starts_nothing(data, capsys):
     assert capsys.readouterr().err == "lab: web-gone: a fault needs fix\n" and PretendVM.started == []
 
 
-@pytest.mark.parametrize("memory, machines", [(8_000_000, 4), (2_500_000, 2), (1_100_000, 1)])
-def test_how_many_at_once(data, monkeypatch, memory, machines):
-    """At most four, and fewer with less memory. The first ones wait for each other, and then for one too many."""
+@pytest.mark.parametrize("memory, disk, vm, machines", [
+    (12_000_000, 20, "base", 4), (99_000_000, 999, "base", 4), (5_000_000, 20, "base", 2), (2_400_000, 20, "base", 1),
+    (12_000_000, 16, "base", 3), (12_000_000, 5, "base", 1),  # each may fill its 4 GB, and 1 GB stays free
+    (12_000_000, 20, "desktop", 3),  # 6 GB each
+])
+def test_how_many_at_once(data, monkeypatch, memory, disk, vm, machines):
+    """At most four, and fewer if memory or disk space could run out. The first ones wait for each other, and then
+    for one too many."""
     (data / "meminfo").write_text(f"MemFree: 100 kB\nMemAvailable: {memory} kB\n")
+    monkeypatch.setattr(lab.shutil, "disk_usage", lambda folder: collections.namedtuple("Usage", "free")(disk * GB))
+    monkeypatch.setattr(lab, "image", lambda name: Path(f"{name}.qcow2"))
+    (data / "faults" / "web-gone.json").write_text(recipe("web-gone", vm=vm))
     together, too_many = threading.Barrier(machines), threading.Event()
     enter = PretendVM.__enter__
 
@@ -290,25 +299,27 @@ def test_how_many_at_once(data, monkeypatch, memory, machines):
     assert PretendVM.most == machines and len(PretendVM.started) == 6
 
 
-@pytest.mark.parametrize("words", [["try", "web-gone"], ["try", "web-gone", "--live"]])
+@pytest.mark.parametrize("words", [["try", "web-gone"], ["try", "web-gone", "--live"], ["selftest"]])
 def test_too_little_memory(data, capsys, words):
-    (data / "meminfo").write_text("MemFree: 8000000 kB\nMemAvailable: 900000 kB\n")
+    (data / "meminfo").write_text("MemFree: 8000000 kB\nMemAvailable: 2300000 kB\n")
     assert lab.main(words) == 2
-    assert "less than 1 GB of memory is free" in capsys.readouterr().err and PretendVM.started == []
+    assert "less than 2.25 GB of memory is free" in capsys.readouterr().err and PretendVM.started == []
 
 
-@pytest.mark.parametrize("words", [["try", "web-gone"], ["build"]])
-def test_too_little_disk_space(data, capsys, monkeypatch, words):
+@pytest.mark.parametrize("words, needed", [
+    (["try", "web-gone"], 5), (["try", "web-gone", "--live"], 5), (["selftest"], 5), (["build"], 10),
+])
+def test_too_little_disk_space(data, capsys, monkeypatch, words, needed):
     asked = []
 
     def usage(folder):
         asked.append(str(folder))
-        return collections.namedtuple("Usage", "free")(10 * GB - 1)
+        return collections.namedtuple("Usage", "free")(needed * GB - 1)
 
     monkeypatch.setattr(lab.shutil, "disk_usage", usage)
     monkeypatch.setattr(lab, "build", lambda name: pytest.fail("it was built"))
     assert lab.main(words) == 2
-    assert f"less than 10 GB are free in {asked[0]}" in capsys.readouterr().err
+    assert f"less than {needed} GB are free in {asked[0]}" in capsys.readouterr().err
     assert asked == [lab.tempfile.gettempdir()] and PretendVM.started == []
 
 
@@ -395,6 +406,39 @@ def test_ctrl_c_stops_every_machine(stoppable, capsys, monkeypatch):
     assert all(vm.ended.is_set() and not vm.on for vm in PretendVM.started)
     assert capsys.readouterr().err.endswith("lab: stopped, and every machine is deleted\n") and recorded(stoppable) == []
     assert signal.getsignal(signal.SIGINT) is before
+
+
+@pytest.fixture
+def signals():
+    """Whatever a test does with them, the next one finds them as before."""
+    before = {number: signal.getsignal(number) for number in lab.SIGNALS}
+    yield before
+    for number, handler in before.items():
+        signal.signal(number, handler)
+
+
+@pytest.mark.parametrize("first", lab.SIGNALS)
+def test_only_the_first_ctrl_c_counts(signals, first):
+    """A second one could stop the cleaning up halfway, and the folder of a machine would stay."""
+    for number in lab.SIGNALS:
+        signal.signal(number, lab._stop_once)
+    cleaned = False
+    with pytest.raises(KeyboardInterrupt):
+        try:
+            os.kill(os.getpid(), first)
+            pytest.fail("it went on")
+        finally:
+            for number in lab.SIGNALS:
+                os.kill(os.getpid(), number)
+            cleaned = True
+    assert cleaned
+
+
+def test_the_command_listens_to_every_signal(signals, monkeypatch, capsys):
+    monkeypatch.setattr(lab.sys, "argv", ["lab", "--help"])
+    with pytest.raises(SystemExit):
+        runpy.run_path(lab.__file__, run_name="__main__")
+    assert {signal.getsignal(number).__name__ for number in lab.SIGNALS} == {"_stop_once"}
 
 
 def test_an_error_of_the_lab_itself_stops_every_machine(stoppable, monkeypatch):
@@ -570,7 +614,7 @@ def test_the_time_is_of_one_recipe(data, capsys, monkeypatch):
     """The second recipe waits for the first, and that is not its fault. The pretend clock: 100 s for each machine."""
     clock = types.SimpleNamespace(monotonic=lambda: 100 * len(PretendVM.started), sleep=time.sleep)
     monkeypatch.setattr(runner, "time", clock)
-    (data / "meminfo").write_text("MemAvailable: 1100000 kB\n")  # one machine at a time
+    (data / "meminfo").write_text("MemAvailable: 2500000 kB\n")  # one machine at a time
     assert lab.main(["try", "web-gone", "ssh-gone", "--once"]) == 0
     printed = capsys.readouterr().out
     assert re.findall(r"^(\S+) .*passed   (.*)$", printed, re.MULTILINE) == [("web-gone", "5 min 0 s"), ("ssh-gone", "5 min 0 s")]

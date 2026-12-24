@@ -81,7 +81,7 @@ def bring_to(case: Case, machine: Machine, moment: str) -> Failure | None:
 
     For a person who looks around. Raises MachineError if there is no machine left to look at.
     """
-    parts = ("packages", "setup", "inject", "fix")[: {"healthy": 2, "broken": 3, "repaired": 4}[moment]]
+    parts = ("packages", "setup", "inject", "fix", "restart")[: {"healthy": 2, "broken": 3, "repaired": 5}[moment]]
     attempt = _Attempt(case, machine, time.monotonic, LINE_SECONDS)
     for step, (name, action) in enumerate(attempt.steps(), start=1):
         if name in parts:
@@ -107,7 +107,9 @@ class _Attempt:
             ("inject", lambda: self._do("inject")), ("broken machine", self._broken),
         ]
         if not self._trap:  # a trap has nothing to repair
-            steps += [("fix", lambda: self._do("fix")), ("repaired machine", self._healthy)]
+            steps += [("fix", lambda: self._must_pass("fix", self._case.fix)), ("repaired machine", self._healthy)]
+            if "fix" in self._case.restart:  # tested before it too: the restart alone may cure the fault
+                steps += [("restart", self._machine.restart), ("restarted machine", self._healthy)]
         return steps
 
     def _install(self) -> None:

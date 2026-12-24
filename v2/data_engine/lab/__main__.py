@@ -20,7 +20,7 @@ import sys
 import tempfile
 import termios
 import tty
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -29,15 +29,17 @@ from pathlib import Path
 from data_engine.catalog import CATEGORIES, Case, CatalogError, cases, parse_catalog, parse_fault
 from data_engine.lab import selftest, tested
 from data_engine.lab.case import Failure, MachineError, bring_to, try_case
-from data_engine.lab.images import NAMES, NotBuilt, build, image
+from data_engine.lab.images import NAMES, PINS, NotBuilt, build, image
 from data_engine.lab.live import BAD, GOOD, TITLE, Live, say
-from data_engine.lab.machine import TOOLS, VM
+from data_engine.lab.machine import MEMORY, TOOLS, VM
 from data_engine.lab.runner import SIGNALS, Job, run_all
 from linux_ai.domain.shorten import safe
 
 GB = 1 << 30
-MACHINES = 4  # at once, and fewer if there is less than 1 GB of free memory for each
-DISK_SPACE = 10 * GB  # each machine writes its changes into a temporary file
+MACHINES = 4  # at once, and fewer if there is too little memory or disk space
+EACH = (MEMORY + 256) << 20  # bytes of memory that one machine can take: its own, and what QEMU needs
+SPARE = GB  # of disk space, which the machines never get
+BUILD_SPACE = 10 * GB
 MEMINFO = Path("/proc/meminfo")
 OPEN_SECONDS = 28_800  # 8 hours: how long a machine of `open` lives at most
 KEYBOARD, SCREEN = 0, 1
@@ -103,6 +105,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def _build(args: argparse.Namespace) -> int:
     _check_computer()
+    if _free_disk() < BUILD_SPACE:
+        raise _disk_is_full(BUILD_SPACE)
     for name in [args.name] if args.name else NAMES:
         print(f"{name}: ready, {build(name) if args.name else _built(name)}")
     return 0
@@ -134,9 +138,9 @@ def _try(args: argparse.Namespace) -> int:
             _finished(recipe, args.record)
 
     if args.live:
-        _run_live(recipes, done)
+        _run_live(recipes, images, done)
     else:
-        _run_all([job for recipe in recipes for _, job in recipe.jobs], done)
+        _run_all([job for recipe in recipes for _, job in recipe.jobs], images, done)
     failed = [recipe.id for recipe in recipes if recipe.failures]
     if len(recipes) > 1:
         names = f" Failed: {', '.join(failed)}" if failed else ""
@@ -153,7 +157,7 @@ def _open(args: argparse.Namespace) -> int:
         raise CantStart("open needs a terminal")
     disk = _images([recipe])[case.vm]
     _check_computer()
-    _machines()  # is there memory for one?
+    _machines([case.vm])  # is there room for one?
     print(f"{case.id}, variant {case.number}: starting a fresh machine ...", flush=True)
     with VM(disk, terminal=True, most_seconds=OPEN_SECONDS) as vm:
         failure = bring_to(case, vm, args.at)
@@ -192,7 +196,7 @@ def _selftest(_: argparse.Namespace) -> int:
         good += problem is None
         print(f"ok    {name}" if problem is None else f"FAIL  {name}: {safe(str(problem))}", flush=True)
 
-    _run_all(jobs, done)
+    _run_all(jobs, ["base"], done)
     print(f"\n{good} of {len(jobs)} checks are ok")
     return 0 if good == len(jobs) else 1
 
@@ -234,23 +238,34 @@ def _check_computer() -> None:
             f"{', '.join(missing)} is missing. On Debian and Ubuntu: "
             "sudo apt install qemu-system-x86 qemu-utils genisoimage"
         )
-    folder = tempfile.gettempdir()
-    if shutil.disk_usage(folder).free < DISK_SPACE:
-        raise CantStart(
-            f"less than 10 GB are free in {folder}. Free some space, or set TMPDIR to a folder on a larger disk"
-        )
 
 
-def _machines() -> int:
-    """How many machines may run at once."""
+def _free_disk() -> int:
+    """Each machine writes its changes into a temporary file."""
+    return shutil.disk_usage(tempfile.gettempdir()).free
+
+
+def _disk_is_full(needed: int) -> CantStart:
+    return CantStart(
+        f"less than {needed // GB} GB are free in {tempfile.gettempdir()}. "
+        "Free some space, or set TMPDIR to a folder on a larger disk"
+    )
+
+
+def _machines(images: Iterable[str]) -> int:
+    """How many machines with these images may run at once, even if each one fills its disk and its memory."""
     available = next(line for line in MEMINFO.read_text().splitlines() if line.startswith("MemAvailable:"))
-    fitting = int(available.split()[1]) * 1024 // GB
-    if fitting < 1:
-        raise CantStart("less than 1 GB of memory is free. Close some programs first")
-    return min(MACHINES, fitting)
+    in_memory = int(available.split()[1]) * 1024 // EACH
+    if in_memory < 1:
+        raise CantStart(f"less than {EACH / GB:g} GB of memory is free. Close some programs first")
+    disk = max(int(PINS["sizes"][name].removesuffix("G")) for name in images) * GB
+    on_disk = (_free_disk() - SPARE) // disk
+    if on_disk < 1:
+        raise _disk_is_full(disk + SPARE)
+    return min(MACHINES, in_memory, on_disk)
 
 
-def _run_all(jobs: list[Job], done: Callable[[Job], None]) -> None:
+def _run_all(jobs: list[Job], images: Iterable[str], done: Callable[[Job], None]) -> None:
     """Do every job, and count them for the person who waits."""
     over = 0
 
@@ -261,12 +276,12 @@ def _run_all(jobs: list[Job], done: Callable[[Job], None]) -> None:
         done(job)
         _progress(f"{over} of {len(jobs)} runs done" if over < len(jobs) else "")
 
-    run_all(jobs, _machines(), count)
+    run_all(jobs, _machines(images), count)
 
 
-def _run_live(recipes: list[_Recipe], done: Callable[[Job], None]) -> None:
+def _run_live(recipes: list[_Recipe], images: Iterable[str], done: Callable[[Job], None]) -> None:
     """Do one job after the other. Each ends completely before the next begins, so nothing is mixed on the screen."""
-    _machines()  # is there memory for one?
+    _machines(images)  # is there room for one?
 
     def show(job: Job) -> None:
         failure = _failure(job)
@@ -340,7 +355,14 @@ def _progress(text: str) -> None:
         print(f"\r\x1b[K{text}", end="", file=sys.stderr, flush=True)
 
 
+def _stop_once(*_: object) -> None:
+    """The first Ctrl+C ends everything. Another one has no effect: it could stop the cleaning up halfway."""
+    for number in SIGNALS:
+        signal.signal(number, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
 if __name__ == "__main__":
     for number in SIGNALS:  # `kill` and a closed terminal clean up just like Ctrl+C
-        signal.signal(number, signal.default_int_handler)
+        signal.signal(number, _stop_once)
     raise SystemExit(main())

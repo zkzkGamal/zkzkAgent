@@ -134,7 +134,11 @@ CHECKS = (
     _bad("a repair that does nothing", 7, "symptom passed", fix=["true"]),
     _bad("a repair that breaks something else", 7, "line 1 of keep ended with 1", fix=[_BACK, "rm {{folder}}/data"]),
     _bad(
-        "a repair that is gone after a restart", 7, "symptom passed", restart=["setup", "fix"],
+        "a fault that only the restart cures", 7, "symptom passed", restart=["setup", "fix"], fix=["true"],
+        inject=["mount -t tmpfs tmpfs {{folder}}", "echo note > {{folder}}/data"],
+    ),
+    _bad(
+        "a repair that is gone after a restart", 9, "symptom passed", restart=["setup", "fix"],
         fix=["mount -t tmpfs tmpfs {{folder}}", "echo note > {{folder}}/data", "echo hello > {{folder}}/page"],
     ),
     _good(),

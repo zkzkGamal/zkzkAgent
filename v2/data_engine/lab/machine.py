@@ -22,6 +22,7 @@ from pathlib import Path
 from data_engine.lab.case import MachineError, Result
 
 TOOLS = ("qemu-img", "genisoimage")
+MEMORY = 2_048  # MB of each machine
 START_SECONDS = 120  # until it is ready, at a start and after a restart
 SETTLE_SECONDS = 60  # until startup is complete. Some faults make that hang on purpose, so then we go on
 GRACE_SECONDS = 30  # on top of a line's own limit, which is watched inside the VM
@@ -46,7 +47,7 @@ def command(vm: VM) -> list[str]:
     """How QEMU is started. Closed off: no way to this computer or the internet, and no shared folder."""
     words = [
         "timeout", "--signal=KILL", str(vm.most_seconds),  # if the lab itself is killed, its machines end too
-        "qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", "2048", "-smp", "2",
+        "qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", str(MEMORY), "-smp", "2",
         "-nic", f"user,model=virtio-net-pci,restrict={'off' if vm.internet else 'on'}",
         "-sandbox", "on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny",
         "-smbios", f"type=1,serial={vm.serial}",
@@ -121,6 +122,8 @@ class VM:
             answer = self._next(deadline)
             if answer is None:
                 raise MachineError("it did not answer")
+            if "ready" in answer and answer.get("boot") == self.boot:
+                raise MachineError("the line ended vm-helper, the lab's own program in the VM")
             if "ready" in answer:
                 raise MachineError("it restarted on its own")
             if answer.get("id") == number:

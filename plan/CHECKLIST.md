@@ -103,6 +103,7 @@ Build:
 - [x] Run the 22 written fault files and correct them; `tested` only when every variant behaves as in the Phase 2 design §6
 - [x] Check in the VM whether `wifi-switched-off` also turns off the pretend router. It did, so now only the laptop's card is blocked (Phase 2 final review)
 - [x] The guide to the lab
+- [ ] Small things from the final review, for later: control codes from a VM can reach the terminal (`live.py`, the last line of an error); `check` refuses every path if the program that started it ignores SIGCHLD; a deeply nested answer from a VM ends the whole run
 - [ ] Zkaria: review and merge the first pull request, with the lab and the 22 recipes
 - [ ] Write and test the other 78. The 19 benchmark types among them need 6 with 4 variants and 13 with 3, so the benchmark has exactly 100 cases
 - [x] Test the read-only rules of the 17 programs that Debian's image doesn't have (140 commands, no usage error, none starts a service): `apache2ctl` `aplay` `crontab` `getfacl` `iw` `lsof` `lsusb` `lvs` `nft` `nginx` `nmcli` `pactl` `pvs` `rfkill` `ufw` `vgs` `wpctl` (Phase 3 Task 10)
@@ -121,6 +122,7 @@ Decide first:
 - [ ] Whether 2,000 characters are right for the first look, measured on recorded faults
 - [ ] How the model learns that `linux-ai` and `llama-server` in the process list are itself, and not the problem (Phase 4 Task 9)
 - [ ] As which user commands run: root doesn't see the user's own services, such as the sound (Phase 4 Task 9)
+- [ ] The score: test the machine before any restart too. Some faults disappear with a restart, so a model that does nothing would get the point (Phase 4 final review)
 - [ ] Whether cases get unrelated background noise, and who answers the AI's approval questions in the benchmark (Phase 2 design §2)
 
 Build:

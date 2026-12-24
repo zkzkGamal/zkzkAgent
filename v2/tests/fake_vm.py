@@ -64,6 +64,8 @@ for text in requests:
         answers.write(b"\xff{not json\n")
     elif line == "restarts on its own":
         ready()
+    elif line == "ends the helper":
+        say(ready=serial, boot=f"boot-{boots}")  # it started again, the machine did not
     elif line == "late answer":
         say(id=number - 1, code=9, output="of an earlier line")
         say(id=number, code=0, output="its own")

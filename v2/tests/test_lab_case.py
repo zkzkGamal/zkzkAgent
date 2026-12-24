@@ -107,8 +107,18 @@ def test_restarts_come_after_their_part():
     assert run(machine, restart=("fix", "setup", "inject")) is None  # in any order
     assert machine.ran == [
         INSTALL + "nginx curl", "set site", "set data", "RESTART", *TESTS, "unset site", "RESTART", *TESTS,
-        "set site", "RESTART", *TESTS,
+        "set site", *TESTS, "RESTART", *TESTS,
     ]
+
+
+def test_a_fault_that_only_the_restart_cures():
+    """Then the fix did nothing, so the machine is tested before the restart too."""
+    changes = {"inject": ("set temporary cover",), "symptom": ("is temporary cover",), "check": ("not temporary cover",)}
+    failure = run(**changes, fix=("end 0",), restart=("setup", "fix"))
+    assert (failure.step, failure.moment, failure.problem) == (
+        7, "repaired machine", "symptom passed, but it must fail here"
+    )
+    assert run(**changes, fix=("unset temporary cover",), restart=("setup", "fix")) is None
 
 
 def test_a_fix_that_does_not_survive_a_restart():
@@ -116,7 +126,9 @@ def test_a_fix_that_does_not_survive_a_restart():
     changes["fix"] = ("set temporary site", "unset broken")
     assert run(**changes) is None  # without a restart nobody would notice
     failure = run(**changes, restart=("setup", "fix"))
-    assert (failure.step, failure.problem) == (7, "symptom passed, but it must fail here")
+    assert (failure.step, failure.moment, failure.problem) == (
+        9, "restarted machine", "symptom passed, but it must fail here"
+    )
 
 
 def test_a_fault_that_shows_only_after_a_restart():
@@ -162,6 +174,8 @@ def test_a_line_without_an_answer(changes, step, name):
 def test_a_machine_that_fails():
     failure = run(PretendMachine(comes_back=False), restart=("setup",))
     assert failure == Failure(2, "setup", "the machine failed: it did not come back after a restart")
+    failure = run(PretendMachine(comes_back=False), restart=("fix",))
+    assert failure == Failure(8, "restart", "the machine failed: it did not come back after a restart")
 
 
 def test_a_case_that_takes_too_long():

@@ -8,7 +8,8 @@ import shlex
 import pytest
 
 from data_engine.lab import __main__ as lab
-from data_engine.lab import case, machine
+from data_engine.lab import case, machine, selftest
+from data_engine.lab.images import PINS
 
 V2 = pathlib.Path(__file__).resolve().parents[1]
 GUIDE = V2 / "docs" / "lab.md"
@@ -56,8 +57,10 @@ def test_guide_has_the_real_limits():
     text = " ".join(GUIDE.read_text(encoding="utf-8").split())
     for limit in (
         f"{case.LINE_SECONDS // 60} minutes", f"{case.CASE_SECONDS // 60} minutes",
-        f"{lab.MACHINES} VMs at once", f"{lab.DISK_SPACE // lab.GB} GB", f"{lab.OPEN_SECONDS // 3600} hours",
-        f"{machine.START_SECONDS // 60} minutes to start",
+        f"{lab.MACHINES} VMs at once", f"{lab.BUILD_SPACE // lab.GB} GB", f"{lab.OPEN_SECONDS // 3600} hours",
+        f"{machine.START_SECONDS // 60} minutes to start", f"{lab.EACH / lab.GB:g} GB of free memory",
+        f"{PINS['sizes']['base'][:-1]} GB for a `base` VM and {PINS['sizes']['desktop'][:-1]} GB for a `desktop` VM",
+        f"runs {len(selftest.CHECKS)} checks",
     ):
         assert limit in text, limit
 

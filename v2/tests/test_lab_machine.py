@@ -87,6 +87,7 @@ def test_a_machine_that_does_not_come_back(start, monkeypatch, mode, message):
 @pytest.mark.parametrize("line, message", [
     ("silence", "it did not answer"), ("end", "it ended"), ("odd", "it sent something odd"),
     ("restarts on its own", "it restarted on its own"),
+    ("ends the helper", "the line ended vm-helper, the lab's own program in the VM"),
 ])
 def test_a_machine_that_fails_during_a_line(start, line, message):
     with start() as vm, pytest.raises(MachineError, match=f"^{message}"):
@@ -212,6 +213,11 @@ def test_only_open_gives_the_machine_a_second_channel():
     given = " ".join(words(terminal=True))
     assert "-chardev pipe,id=shell,path=/work/shell -device virtserialport,chardev=shell,name=linux-ai.shell" in given
     assert "restrict=on" in given
+
+
+def test_the_lab_knows_how_much_memory_a_machine_has():
+    given = words()
+    assert int(given[given.index("-m") + 1]) == machine.MEMORY
 
 
 def words(**options):

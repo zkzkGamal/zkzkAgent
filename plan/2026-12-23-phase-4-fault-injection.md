@@ -19,7 +19,7 @@
 - Debian image: build `20261217-2695`, file `debian-13-generic-amd64-20261217-2695.qcow2`, checked with SHA-512. It is the same file as `~/.cache/linux-ai/debian-13-generic-amd64.qcow2`.
 - Only `lab build` may start a VM that reaches the internet, and only a person starts it. Every other VM has `-nic user,model=virtio-net-pci,restrict=on`.
 - QEMU runs as a normal user with `-sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny`, 2 GB of memory and 2 processors.
-- Limits: 180 seconds for a line, 900 for a case, 60 for startup to settle, 4 VMs at once (fewer if less than 1 GB of free memory for each), 10 GB of free disk space to start. Disk sizes: `base` 4 GB, `desktop` 6 GB. The host's clock measures all times.
+- Limits: 180 seconds for a line, 900 for a case, 60 for startup to settle, 4 VMs at once (fewer if less than 2.25 GB of free memory or less than a whole disk, 4 or 6 GB, for each), 10 GB of free disk space to build. Disk sizes: `base` 4 GB, `desktop` 6 GB. The host's clock measures all times.
 - Machine names: hostname `homepc`, normal user `alex`. In the VM our program is called `vm-helper`. No file in the VM names a fault.
 - Images, temporary files and logs are never in git. No output from a real machine goes into git.
 - CI has no VM: everything that needs one is in `lab selftest`, which runs on the dev machine.

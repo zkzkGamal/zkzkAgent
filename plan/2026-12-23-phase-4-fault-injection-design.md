@@ -94,12 +94,16 @@ Both images are made directly from Debian's image. Building `desktop` on top of 
 | 5 | Test the **broken** machine | `symptom` passes, `check` fails, `keep` passes |
 | 6 | Run `fix` | every line ends with 0 |
 | 7 | Test the **repaired** machine | `symptom` fails, `check` and `keep` pass |
-| 8 | Delete the copy | |
+| 8 | Restart, if `restart` contains `fix` | it comes back |
+| 9 | Test the **restarted** machine | the same as in step 7 |
+
+At the end, also after a failure, the copy is deleted.
 
 A list of tests passes when every line in it ends with 0, and fails when at least one doesn't. Traps have no `fix` and `check`: for them only steps 1 to 5 count, `keep` must pass each time, and `symptom`, if there is one, must pass in step 5.
 
 **Restarts.** Recipes get one new field, `restart`: a list with any of `setup`, `inject` and `fix`. After that part, the VM is really restarted, and the lab waits until startup is complete before it tests. Most recipes have an empty list. Rules, checked when the recipe is read:
 
+- After `fix`, the machine is tested before the restart and again after it. Some faults disappear with a restart, so testing only afterwards would accept a fix that does nothing (final review of the lab).
 - `fix` needs `setup` too. Otherwise a healthy machine that doesn't survive a restart would look like a bad fix.
 - `inject` is only for faults that show after a restart. A fault that would stop the machine from starting must not use it, because the AI runs on that machine.
 
@@ -107,7 +111,7 @@ A list of tests passes when every line in it ends with 0, and fails when at leas
 
 **Reliable, not lucky.** A type becomes `tested` only when every variant passes **twice in a row**, each time in a fresh VM. At the end of the phase, all 100 types run once more.
 
-**No silent changes.** `v2/data_engine/tested.json` stores, for each tested type, a checksum of its recipe and the image it was tested with. A normal test in CI fails if a recipe was changed after its test.
+**No silent changes.** `v2/data_engine/tested.json` stores, for each tested type, a checksum of its recipe, and the Debian build and package dates it was tested with. A normal test in CI fails if one of them was changed after the test.
 
 ## 7. Talking to the VM
 
@@ -127,8 +131,8 @@ The recipes contain commands such as `rm` and `mkfs`, so the lab must make it im
 - **The host never runs a recipe line.** Only the channel to the VM takes one, and that channel exists only for a VM that the lab started itself. A test proves that no other code can start a process with a recipe line.
 - **Nothing is shared:** no folder, no clipboard, no network way to the host. QEMU runs as a normal user, never as root.
 - **The prepared images are never written to.** Each case writes into its own temporary file, which is deleted at the end, also after Ctrl+C.
-- **The host's disk is protected.** The lab refuses to start with less than 10 GB free, and each VM's disk has a fixed largest size. A recipe that fills a disk must fill a small extra one, not the VM's main disk.
-- **At most 4 VMs at once**, fewer on a computer with less memory.
+- **The host's disk is protected.** Each VM's disk has a fixed largest size, and the lab starts only as many VMs as would fit if each one filled it. `build` needs 10 GB. A recipe that fills a disk must fill a small extra one, not the VM's main disk.
+- **At most 4 VMs at once**, fewer if there is less than 2.25 GB of free memory or too little disk space for each.
 
 ## 9. What you type
 
@@ -184,7 +188,7 @@ Developer tooling only: it isn't part of the installed `ai` command. It uses onl
 - **With a VM, on the development computer:** a set of deliberately bad recipes must fail at the right step, such as a fix that does nothing, a fault that doesn't show, a fix that breaks a `keep` test, and a fix that doesn't survive a restart.
 - **Closed off:** a VM can't reach the internet or the host.
 - **No traces:** after a case, no line of the recipe is in the VM's log, and no file of the lab names the fault.
-- `scripts/vm-check.sh` stays as it is.
+- `scripts/vm-check.sh` stays as it is, but has its own Debian image in `~/.cache/linux-ai/vm-check/`. It takes the newest one, and the lab's images are built on a fixed one.
 
 ## 13. The 78 recipes
 
@@ -219,7 +223,7 @@ The rules for a good recipe in [fault-catalog.md](../v2/docs/fault-catalog.md) s
 3. Every variant must pass twice before a type is `tested` (§6).
 4. `tested.json` makes a changed recipe fail in CI until it is tested again (§6).
 5. Package versions fixed with snapshot.debian.org (§5).
-6. Limits: 3 minutes for a line, 15 for a case, 4 VMs at once, 10 GB of free disk space.
+6. Limits: 3 minutes for a line, 15 for a case, 4 VMs at once, 2.25 GB of memory and a whole disk (4 or 6 GB) for each, 10 GB for `build`.
 7. The `open` command, which nobody asked for: it's a small addition, and useful when writing 78 recipes.
 8. The order of the categories (§13).
 

@@ -32,7 +32,7 @@ def test_every_bad_recipe_is_valid_text():
     """Then it fails for the reason we mean, not because of a typing mistake: building it read and checked it."""
     names = [check.name for check in selftest.CHECKS]
     assert len(set(names)) == len(names)
-    assert {check.step for check in BAD} == {1, 2, 3, 4, 5, 7}  # 6 is a line that fails, like 2 and 4
+    assert {check.step for check in BAD} == {1, 2, 3, 4, 5, 7, 9}  # 6 is a line that fails, like 2 and 4
     good = selftest.recipe()
     for check in BAD:
         assert check.case != good, check.name
@@ -56,6 +56,11 @@ def test_only_the_endless_line_has_a_short_limit(monkeypatch):
         monkeypatch.setattr(selftest, "try_case", lambda case, vm, line_seconds: limits.update({check.name: line_seconds}))
         check.work(Answers())
     assert sorted(limits.values()) == [5, *[180] * (len(BAD) - 1)]
+
+
+def test_a_restart_must_not_hide_that_a_fix_does_nothing():
+    check = next(check for check in BAD if check.name == "a fault that only the restart cures")
+    assert check.case.fix == ("true",) and "fix" in check.case.restart and check.step == 7
 
 
 def named(part):

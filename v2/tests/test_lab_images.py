@@ -170,6 +170,13 @@ def test_an_old_image_is_named_as_such(cache):
     assert images.image("base") == right
 
 
+def test_vm_check_has_its_own_debian_image():
+    """It takes Debian's newest one. Below the prepared images, another one would break them."""
+    script = (Path(__file__).parents[2] / "scripts" / "vm-check.sh").read_text()
+    (folder,) = re.findall(r'^cache="\$\{XDG_CACHE_HOME:-\$HOME/\.cache\}/([^"]+)"', script, re.MULTILINE)
+    assert folder == "linux-ai/vm-check" and images._cache().name == "linux-ai"
+
+
 def test_a_changed_debian_image_is_refused(cache):
     assert images.debian_image() == cache / PINS["debian"]["file"]
     (cache / PINS["debian"]["file"]).write_bytes(b"made uq")
