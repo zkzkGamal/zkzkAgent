@@ -89,7 +89,7 @@ Done when: they run on the dev machine and in a VM, and their output fits the bu
 
 ## NOW: Phase 4, Fault injection in VMs
 
-Plan: [2026-12-23-phase-4-fault-injection.md](2026-12-23-phase-4-fault-injection.md) · Branch: `v2-phase-4-fault-injection`
+Plan: [2026-12-23-phase-4-fault-injection.md](2026-12-23-phase-4-fault-injection.md) · Guide: [v2/docs/lab.md](../v2/docs/lab.md) · Branch: `v2-phase-4-fault-injection`, then `v2-phase-4-recipes` for the other 78
 
 Decide first:
 - [x] VM tool: QEMU directly (Phase 3 design O8)
@@ -102,11 +102,13 @@ Build:
 - [x] One command: fresh VM → inject → check the symptom → reset. It refuses to start on a machine that isn't a VM made for this, and measures time with a clock that the time faults can't change
 - [x] Run the 22 written fault files and correct them; `tested` only when every variant behaves as in the Phase 2 design §6
 - [x] Check in the VM whether `wifi-switched-off` also turns off the pretend router. It did, so now only the laptop's card is blocked (Phase 2 final review)
+- [x] The guide to the lab
+- [ ] Zkaria: review and merge the first pull request, with the lab and the 22 recipes
 - [ ] Write and test the other 78. The 19 benchmark types among them need 6 with 4 variants and 13 with 3, so the benchmark has exactly 100 cases
 - [x] Test the read-only rules of the 17 programs that Debian's image doesn't have (140 commands, no usage error, none starts a service): `apache2ctl` `aplay` `crontab` `getfacl` `iw` `lsof` `lsusb` `lvs` `nft` `nginx` `nmcli` `pactl` `pvs` `rfkill` `ufw` `vgs` `wpctl` (Phase 3 Task 10)
 - [x] Check whether `wpctl` and `pactl` start a stopped sound service, as `resolvectl` did with DNS. They do, so they run only while it is running (Phase 3 final review)
 - [x] Check that `linux-ai` doesn't hang when a network disk is gone. The safety check did; now it gives up after 10 seconds (Phase 3 final review)
-- [ ] Hide the stage props a clever model could notice, such as the fake router's settings or the `dmsetup` table of the dying disk
+- [ ] Hide the stage props a clever model could notice, such as the fake router's settings or the `dmsetup` table of the dying disk. First step of Task 11: look for props in the 22 recipes and write a rule, before the other 78 are written
 
 Done when: every catalog fault reproduces from a clean VM.
 

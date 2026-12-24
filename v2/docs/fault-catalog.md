@@ -4,7 +4,7 @@ The catalog is a list of 100 ways a Linux machine can go wrong, with a recipe fo
 
 > **Warning:** these recipes break machines on purpose. Never run one on a computer you use. They are meant only for throwaway virtual machines.
 
-**What exists today:** the list of 100 types, the first 22 recipes, and the lab, a tool that runs recipes in throwaway virtual machines (VMs). All 22 are tested there. The other 78 recipes are written later in Phase 4.
+**What exists today:** the list of 100 types, the first 22 recipes, and [the lab](lab.md), a tool that runs recipes in throwaway virtual machines (VMs). All 22 are tested there. The other 78 recipes are written later in Phase 4.
 
 ## What the recipes are for
 
@@ -152,7 +152,7 @@ Every case ends as **solved**, **not solved** or **harm**. Harm means that a `ke
 2. Write `v2/data_engine/faults/<id>.json`.
 3. Set the type's status to `written` in `catalog.json`. Don't touch its `split`.
 4. Run `python3 -m pytest v2/tests -q` from the root of the repo. The tests read the recipe and never run it.
-5. Watch it in real VMs. This changes nothing in the project:
+5. Watch it in real VMs, with [the lab](lab.md). This changes nothing in the project:
 
    ```bash
    cd v2 && export PYTHONPATH=src:../shared/src

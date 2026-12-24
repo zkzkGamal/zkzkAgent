@@ -284,6 +284,7 @@ Branch `v2-phase-4-recipes`, from `main` after the first merge.
 
 **Files, each time:** Create the category's files in `v2/data_engine/faults/`; Modify `catalog.json`, `tested.json`.
 
+- [ ] **Step 0, only in Task 11: Look for stage props** in the 22 recipes: open each broken machine and look with the read-only commands for traces that show a staged problem. Write a rule for the guide, correct the recipes it applies to, and prove them again with `--record`. (Zkaria, 2026-12-24)
 - [ ] **Step 1: Propose the round:** for each type one line with the scene, how it breaks, the known fix, and what a careless fix would damage (`keep`). Ask open questions as choices. Wait for OK.
 - [ ] **Step 2: Write the recipes** by the rules in the guide and the design's §13. Training types have 9 variants. Benchmark types have 3 or 4: the 19 new ones need 6 with 4 and 13 with 3; `CHECKLIST.md` keeps the count.
 - [ ] **Step 3: Build the image again** if there are new packages.

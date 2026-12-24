@@ -69,6 +69,7 @@ The tier of a command comes from `zkzk_shared.domain.command_policy`, never from
 ## 5. Data engine (the heart of the project)
 
 - Spin up VMs and **break things on purpose (fault injection):** full disk, broken nginx config, DNS down, crash-looping service, wrong permissions, etc.
+- **The lab** (`v2/data_engine/lab/`, guide: [v2/docs/lab.md](v2/docs/lab.md)) proves each recipe in fresh, closed-off VMs. Never run a recipe line on the host, and never set a type to `tested` by hand: only `lab try --record` does that.
 - Record the **correct trace** for each fault: observe → probe → fix → verify.
 - One effort, two outputs:
   - **Training data:** English, thousands of clean examples (quality over quantity).
