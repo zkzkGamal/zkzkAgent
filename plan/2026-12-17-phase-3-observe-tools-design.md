@@ -185,7 +185,7 @@ Each one helps with at least one of the 100 fault types. The exact options are w
 
 Two kinds of files can't be read as a probe. Their names, owners and permissions can still be listed.
 
-- **Secret places:** password files (`/etc/shadow`, `/etc/gshadow` and their copies); private keys (SSH, TLS, WireGuard, GnuPG); saved Wi-Fi passwords; browser profiles, key rings and password stores; login files such as `~/.netrc` and `~/.aws`; shell history; `/proc/*/environ`; swap files and crash files. They count at any depth, so a Timeshift copy of `/etc/shadow` is secret too. The full list is in the code, with a test for each line.
+- **Secret places:** password files (`/etc/shadow`, `/etc/gshadow` and their copies); private keys (SSH, TLS, WireGuard, OpenVPN, IPsec, GnuPG, paired Bluetooth devices); saved Wi-Fi passwords; logins kept by system programs, such as apt, MariaDB, CUPS, Samba and Postfix; browser profiles, key rings and password stores; login files such as `~/.netrc` and `~/.aws`; shell history; `/proc/*/environ`; swap files and crash files. They count at any depth, so a Timeshift copy of `/etc/shadow` is secret too. The full list is in the code, with a test for each line.
 - **Device files and memory:** everything in `/dev` except `/dev/null`, plus `/proc/kcore`, `/proc/kmsg`, the registers of PCI cards, and the kernel's test files in `/sys`. Opening some of these can hang, or even restart the machine (`/dev/watchdog`).
 - **Paths through a running program**, such as `/proc/123/fd/3` and `/proc/self/cwd`: reading can take data away from the program, or the name means another file for the check than for the command.
 
@@ -201,7 +201,7 @@ A read that is refused here is not impossible. The model can put it in a `fix` s
 |---|---|
 | `ping` | `-c` is required, 1 to 5 packets |
 | `getent hosts` | one name |
-| `curl` to this machine (`127.0.0.1`, `localhost`, `[::1]`) | any page |
+| `curl` to this machine (`127.0.0.1`, `localhost`, `[::1]`) | any page, one at a time: `[1-9]` in an address means many pages, so it is refused |
 | `curl` to another site | only its front page: no path, no `?`, no user name |
 
 `curl` only reads: no data to send, no extra headers, no output file except `/dev/null`, no following of redirects. The user's own `~/.curlrc` can still turn these on. A name or host can still carry a few characters out. That is the price of being able to test the network at all.

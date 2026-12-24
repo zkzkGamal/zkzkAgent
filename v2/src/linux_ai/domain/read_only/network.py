@@ -67,6 +67,9 @@ def _curl(words: tuple[str, ...], paths: Paths, program: str) -> None:
         raise Refused("curl needs exactly one address.")
     if not (_THIS_MACHINE.fullmatch(addresses[0]) or _FRONT_PAGE.fullmatch(addresses[0])):
         raise Refused("curl may open any page on this machine, but only the front page of another site.")
+    page = _THIS_MACHINE.fullmatch(addresses[0])
+    if page and re.search(r"[\[\]{}]", page[3] or ""):
+        raise Refused("curl reads [1-9] or {a,b} in an address as many pages: ask for one page.")
 
 
 # nmcli reads shortened words too (`nmcli r wifi off`), so only these exact forms pass.
