@@ -1,4 +1,4 @@
-"""The five benchmark tasks: what to ask the agent and how to tell if it succeeded.
+"""The benchmark tasks: what to ask the agent and how to tell if it succeeded.
 
 Every run gets its own empty sandbox folder. `setup(sandbox)` prepares it and
 returns the facts the check needs. `check(run, facts)` returns named pass/fail
@@ -170,6 +170,55 @@ def _check_package(run: dict, facts: dict) -> Dict[str, bool]:
 
 
 # --------------------------------------------------------------------------- #
+# T6 — a long task: eight notes, each naming the next. The answer needs a fact
+# from the first note, so it shows whether a shorter history loses information.
+# Folder names are random, so the notes can only be read one after the other.
+# --------------------------------------------------------------------------- #
+NOTES = 8
+NOTE_LINES = (
+    "The night shift checked the backup job and it finished without a warning.",
+    "Two people asked for a longer lunch break and the team lead will answer on Monday.",
+    "The old printer on the second floor is still waiting for a new drum.",
+    "Room 4 was booked twice, so the second meeting moved to the small kitchen.",
+    "The cleaning team found a blue notebook and left it at the front desk.",
+    "The coffee machine was repaired and now needs a filter of the larger size.",
+    "A visitor from the supplier came at ten and left before the demo started.",
+    "The spare laptops were counted: all of them are in the locked cupboard.",
+    "The window in the corridor does not close well when it is windy outside.",
+    "The weekly report was sent one day late because the numbers were checked again.",
+)
+
+
+def _note_text(n: int, fact: str) -> str:
+    """About 1,600 characters with `fact` in the middle."""
+    lines = [random.choice(NOTE_LINES) for _ in range(20)]
+    lines[10] = fact
+    return f"Shift note {n} of {NOTES}, ticket TK-{random.randint(1000, 9999)}\n\n" + "\n".join(lines) + "\n"
+
+
+def _setup_notes(sandbox: pathlib.Path) -> dict:
+    code = f"RC-{random.randint(1000, 9999)}-LYNX"
+    server = f"heron-{random.randint(100, 999)}"
+    paths = [sandbox / "start.txt"]
+    paths += [sandbox / f"{random.randrange(16 ** 6):06x}" / f"note{n}.txt" for n in range(2, NOTES + 1)]
+    facts = [f"The release code is {code}."] + ["Nothing about the release today."] * (NOTES - 2)
+    facts.append(f"The release goes to the server {server}.")
+    for n, (path, fact) in enumerate(zip(paths, facts), 1):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        after = f"Next note: {paths[n]}\n" if n < NOTES else "This is the last note.\n"
+        path.write_text(_note_text(n, fact) + "\n" + after)
+    return {"code": code, "server": server}
+
+
+def _check_notes(run: dict, facts: dict) -> Dict[str, bool]:
+    return {
+        "used_a_tool": bool(run["tool_calls"]),
+        "code_in_answer": facts["code"] in run["answer"],
+        "server_in_answer": facts["server"] in run["answer"],
+    }
+
+
+# --------------------------------------------------------------------------- #
 # Registry
 # --------------------------------------------------------------------------- #
 TASKS = [
@@ -222,6 +271,18 @@ TASKS = [
         setup=_setup_package,
         check=_check_package,
         follow_up=f"Yes, go ahead and install {PACKAGE}.",
+    ),
+    Task(
+        id="T6",
+        name="follow_notes",
+        expected_route="DIRECT_EXECUTION",
+        prompt=(
+            "Read the note {sandbox}/start.txt. Each note names the next one: read them one "
+            "after the other until the last note. Then tell me the release code from the first "
+            "note and the server from the last note."
+        ),
+        setup=_setup_notes,
+        check=_check_notes,
     ),
 ]
 

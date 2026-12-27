@@ -1,0 +1,64 @@
+{
+  "V0": {
+    "cpu": "Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz",
+    "ram": "31 GB",
+    "gpu": "Quadro T2000 with Max-Q Design, 4096 MiB",
+    "os": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "packages": {
+      "langchain-core": "1.5.3",
+      "langgraph": "1.0.9",
+      "langchain-openai": "1.1.11",
+      "langchain-ollama": "1.0.1"
+    },
+    "git_commit": "932f0ee3053ed89787e02ac4b13da1411b2a7e24",
+    "git_dirty": true,
+    "model": "qwen/qwen3.8-27b",
+    "local_model": null,
+    "options": [],
+    "reps": 1,
+    "tasks": [
+      "T2",
+      "T6"
+    ],
+    "run_timeout_s": 900,
+    "price_usd_per_1m": [
+      0.2,
+      2.0
+    ],
+    "started_at": "2026-12-27T11:47:34"
+  },
+  "V4": {
+    "cpu": "Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz",
+    "ram": "31 GB",
+    "gpu": "Quadro T2000 with Max-Q Design, 4096 MiB",
+    "os": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+    "python": "3.10.12",
+    "packages": {
+      "langchain-core": "1.5.3",
+      "langgraph": "1.0.9",
+      "langchain-openai": "1.1.11",
+      "langchain-ollama": "1.0.1"
+    },
+    "git_commit": "932f0ee3053ed89787e02ac4b13da1411b2a7e24",
+    "git_dirty": true,
+    "model": "qwen/qwen3.8-27b",
+    "local_model": null,
+    "options": [
+      "TRIM_HISTORY",
+      "TRIM_TOOLS",
+      "TRIM_OUTPUT"
+    ],
+    "reps": 1,
+    "tasks": [
+      "T2",
+      "T6"
+    ],
+    "run_timeout_s": 900,
+    "price_usd_per_1m": [
+      0.2,
+      2.0
+    ],
+    "started_at": "2026-12-27T11:47:34"
+  }
+}

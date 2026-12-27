@@ -41,7 +41,7 @@ PACKAGES = ["langchain-core", "langgraph", "langchain-openai", "langchain-ollama
 # --------------------------------------------------------------------------- #
 # One run
 # --------------------------------------------------------------------------- #
-def run_one(run_args: list, log_path: pathlib.Path, timeout: int) -> dict:
+def run_one(run_args: list, log_path: pathlib.Path, timeout: int, env: dict = None) -> dict:
     """Start benchmark.run_one in a fresh process and return its JSON row."""
     command = [sys.executable, "-m", "benchmark.run_one", *run_args]
     with open(log_path, "w") as log_file:
@@ -53,7 +53,7 @@ def run_one(run_args: list, log_path: pathlib.Path, timeout: int) -> dict:
                 stderr=log_file,
                 text=True,
                 timeout=timeout,
-                env={**os.environ, "PYTHONUNBUFFERED": "1"},
+                env={**(os.environ if env is None else env), "PYTHONUNBUFFERED": "1"},
             )
         except subprocess.TimeoutExpired:
             return {"success": False, "timed_out": True, "error": f"timed out after {timeout}s"}
