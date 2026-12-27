@@ -3,6 +3,7 @@ import logging
 
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, ToolMessage
 
+from preprocessing import trim_context
 from preprocessing.get_clean_history import CONFIRM_TAG, get_clean_history
 from core.state import AgentState
 from core.loadPrompts import LoadPrompts
@@ -247,11 +248,21 @@ def execute_node(state: AgentState):
     all_messages = [*state.get("messages", []), *new_messages]
     backend, takeover, choice, note = _choose_backend(state, sel, all_messages)
     updates.update(choice, exec_backend=backend)
-    messages = [SystemMessage(execution_prompt[0].content), *_model_input(sel, backend, takeover, all_messages)]
+    history = _model_input(sel, backend, takeover, all_messages)
+    # Off by default: these change what the model sees, never the saved messages
+    trim = trim_context.options()
+    tools = trim_context.pick_tools(all_messages, tool_functions) if trim.tools else tool_functions
+    if trim.history:
+        history = trim_context.shorten_history(history)
+    messages = [
+        SystemMessage(trim_context.system_prompt(execution_prompt[0].content, "execute", trim, tools)), *history,
+    ]
     if note:
         messages.append(HumanMessage(content=note))
 
     logger.info(f"[AGENT] Processing with {len(messages)} messages in context")
+    if trim.tools:
+        logger.info(f"[AGENT] Sending {len(tools)} tools: {', '.join(t.name for t in tools)}")
     if len(messages) > 1:
         last_msg = messages[-1]
         if hasattr(last_msg, "content"):
@@ -274,7 +285,7 @@ def execute_node(state: AgentState):
         )
 
     try:
-        response = stream_to_stdout(sel.chat(backend, tool_functions).stream(messages))
+        response = stream_to_stdout(sel.chat(backend, tools).stream(messages))
     except Exception as exc:  # noqa: BLE001 — any model failure stops the task cleanly
         sel.record("execute", backend, exc)
         return _stop_task(sel, backend, exc, all_messages, new_messages, updates)

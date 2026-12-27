@@ -118,7 +118,7 @@ class ModelSelector:
         return [first, second]  # both marked down: try them anyway
 
     def chat(self, backend: str, tools: Optional[list] = None):
-        key = (backend, tools is not None)
+        key = (backend, None if tools is None else tuple(getattr(t, "name", str(t)) for t in tools))
         if key not in self._chains:
             model = self.models[backend]
             self._chains[key] = model.bind_tools(tools) if tools is not None else model
