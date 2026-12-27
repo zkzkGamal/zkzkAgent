@@ -8,6 +8,8 @@ import pytest
 
 from benchmark.tasks import CHECK_APP
 
+pytest.importorskip("fastapi")  # the small apps need it; CI doesn't install it
+
 APP = '''
 import ast, re
 from fastapi import FastAPI, HTTPException
