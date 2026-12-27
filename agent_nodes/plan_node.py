@@ -5,6 +5,7 @@ from core.loadPrompts import LoadPrompts
 from agent_nodes._stream import stream_to_stdout
 from agent_nodes.handover import PLAN_HINT
 from models.selector import AllBackendsFailed, current, run_role
+from preprocessing import trim_context
 
 
 load_prompts = LoadPrompts()
@@ -29,7 +30,7 @@ def plan_node(state: AgentState) -> AgentState:
         planning_input += f"\nContext (why planning is needed): {rationale}"
 
     plan_input = [
-        SystemMessage(planning_prompt[0].content),
+        SystemMessage(trim_context.system_prompt(planning_prompt[0].content, "plan", trim_context.options())),
         HumanMessage(content=planning_input),
     ]
     try:

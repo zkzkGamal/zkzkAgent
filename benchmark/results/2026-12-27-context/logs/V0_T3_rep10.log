@@ -1,0 +1,150 @@
+/home/aloha-zkaria/.local/lib/python3.10/site-packages/langgraph/cache/base/__init__.py:8: LangChainPendingDeprecationWarning: The default value of `allowed_objects` will change in a future version. Pass an explicit value (e.g., allowed_objects='messages' or allowed_objects='core') to suppress this warning.
+  from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+INFO:benchmark.guards:[GUARD] Installed (sandbox: /home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10)
+/home/aloha-zkaria/zkzkAgent/core/loadPrompts.py:13: LangChainDeprecationWarning: The function `load_prompt` was deprecated in LangChain 1.2.21 and will be removed in 2.0.0. Use `Use `dumpd`/`dumps` from `langchain_core.load` to serialize prompts and `load`/`loads` to deserialize them.` instead.
+  prompt = load_prompt(prompt_path)
+INFO:__main__:[BENCH] V0 T3 (find_and_read) rep 10
+INFO:agent_nodes.classify_node:[ROUTER] Query: Find the file project_code.txt inside /home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10 and tell me the deployment code written in it.
+INFO:httpx:HTTP Request: POST https://inference.nosana.com/v1/chat/completions "HTTP/1.1 200 OK"
+INFO:agent_nodes.classify_node:[ROUTER] → DIRECT_EXECUTION | The user asks to locate a specific file and read its contents, which is a simple…
+INFO:core.agent:[ROUTER] Routing to: DIRECT_EXECUTION
+INFO:agent_nodes.execute_node:[AGENT] Processing with 2 messages in context
+INFO:agent_nodes.execute_node:[AGENT] Last message: Find the file project_code.txt inside /home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10 and tell me ...
+INFO:httpx:HTTP Request: POST https://inference.nosana.com/v1/chat/completions "HTTP/1.1 200 OK"
+
+[AI]: 
+
+I'll find and read that file for you.
+
+
+
+INFO:agent_nodes.execute_node:[AGENT] Response finished
+INFO:core.agent:
+                [AGENT] Evaluating next step with
+                
+last message type: AIMessage and content: 
+
+I'll find and read that file for you.
+
+
+                
+pending confirmation: {'tool_name': None, 'user_message': None}
+                
+Tools in last message: [{'name': 'read_file', 'args': {'path': '/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/project_code.txt'}, 'id': 'chatcmpl-tool-9b0432444975a3dc', 'type': 'tool_call'}]
+                
+ tool names: ['read_file']
+                
+ iteration: 0/15
+                
+INFO:tools_module.files_tools.readFile:[TOOL] read_file called with path=/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/project_code.txt
+ERROR:tools_module.files_tools.readFile:[TOOL] read_file error: [Errno 2] No such file or directory: '/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/project_code.txt'
+INFO:agent_nodes.execute_node:[AGENT] Processing with 4 messages in context
+INFO:agent_nodes.execute_node:[AGENT] Last message: Error reading file /home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/project_code.txt: [Errno 2] No ...
+INFO:httpx:HTTP Request: POST https://inference.nosana.com/v1/chat/completions "HTTP/1.1 200 OK"
+
+[AI]: 
+
+The file wasn't at that exact path. Let me search for it.
+
+
+
+INFO:agent_nodes.execute_node:[AGENT] Response finished
+INFO:core.agent:
+                [AGENT] Evaluating next step with
+                
+last message type: AIMessage and content: 
+
+The file wasn't at that exact path. Let me search for it.
+
+
+                
+pending confirmation: {'tool_name': None, 'user_message': None}
+                
+Tools in last message: [{'name': 'find_file', 'args': {'filename': 'project_code.txt', 'search_path': '/home/aloha-zkaria/zkzk-bench/context/V0/T3'}, 'id': 'chatcmpl-tool-8ca0854ddea5eb7d', 'type': 'tool_call'}]
+                
+ tool names: ['find_file']
+                
+ iteration: 1/15
+                
+INFO:tools_module.files_tools.findFile:[TOOL] find_file called with filename=project_code.txt, search_path=/home/aloha-zkaria/zkzk-bench/context/V0/T3
+INFO:tools_module.files_tools.findFile:[TOOL] find_file found:
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep7/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep1/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep6/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep3/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep9/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep2/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep5/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep4/notes/project_code.txt
+/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep8/notes/project_code.txt
+INFO:agent_nodes.execute_node:[AGENT] Processing with 6 messages in context
+INFO:agent_nodes.execute_node:[AGENT] Last message: /home/aloha-zkaria/zkzk-bench/context/V0/T3/rep7/notes/project_code.txt
+/home/aloha-zkaria/zkzk-benc...
+INFO:httpx:HTTP Request: POST https://inference.nosana.com/v1/chat/completions "HTTP/1.1 200 OK"
+
+[AI]: 
+
+Found it — it's in a `notes` subfolder. Let me read it now.
+
+
+
+INFO:agent_nodes.execute_node:[AGENT] Response finished
+INFO:core.agent:
+                [AGENT] Evaluating next step with
+                
+last message type: AIMessage and content: 
+
+Found it — it's in a `notes` subfolder. Let me read it now.
+
+
+                
+pending confirmation: {'tool_name': None, 'user_message': None}
+                
+Tools in last message: [{'name': 'read_file', 'args': {'path': '/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/notes/project_code.txt'}, 'id': 'chatcmpl-tool-a71a8b3afdf944fd', 'type': 'tool_call'}]
+                
+ tool names: ['read_file']
+                
+ iteration: 2/15
+                
+INFO:tools_module.files_tools.readFile:[TOOL] read_file called with path=/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/notes/project_code.txt
+INFO:tools_module.files_tools.readFile:[TOOL] read_file success, 91 chars
+INFO:agent_nodes.execute_node:[AGENT] Processing with 8 messages in context
+INFO:agent_nodes.execute_node:[AGENT] Last message: Deployment notes
+
+The deployment code is ZK-4404-NOSANA.
+Do not share it outside the team.
+...
+INFO:httpx:HTTP Request: POST https://inference.nosana.com/v1/chat/completions "HTTP/1.1 200 OK"
+
+[AI]: 
+
+Found the file at `/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/notes/project_code.txt` (it was in a `notes` subfolder).
+
+Here's what it contains:
+
+> **Deployment notes**
+> The deployment code is **ZK-4404-NOSANA**.
+> Do not share it outside the team.
+
+So the deployment code written in the file is: **ZK-4404-NOSANA**
+
+(Note: the file itself carries a warning to keep it within the team — since you're the owner of this machine, no problem, but keep that in mind when sharing.)
+
+INFO:agent_nodes.execute_node:[AGENT] Response finished
+INFO:core.agent:
+                [AGENT] Evaluating next step with
+                
+last message type: AIMessage and content: 
+
+Found the file at `/home/aloha-zkaria/zkzk-bench/context/V0/T3/rep10/notes/project_code.txt` (it w
+                
+pending confirmation: {'tool_name': None, 'user_message': None}
+                
+Tools in last message: []
+                
+ tool names: None
+                
+ iteration: 3/15
+                
+INFO:__main__:[BENCH] PASS {'used_a_tool': True, 'code_in_answer': True}

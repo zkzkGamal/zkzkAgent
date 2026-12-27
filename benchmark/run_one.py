@@ -10,6 +10,7 @@ run_all.py reads from the last line.
 
 import argparse
 import contextlib
+import dataclasses
 import json
 import logging
 import pathlib
@@ -56,6 +57,8 @@ class Meter(BaseCallbackHandler):
         self.tool_calls = []
         self.by_backend = {}
         self._backend_of = {}  # run_id -> backend of a call in flight
+        self.calls = []  # one entry per finished call, in order
+        self._about = {}  # run_id -> node, tools and messages of a call in flight
 
     def _bucket(self, backend: str) -> dict:
         return self.by_backend.setdefault(
@@ -69,9 +72,16 @@ class Meter(BaseCallbackHandler):
         backend = "nosana" if "openai" in str(params.get("_type", "")) else "local"
         self._backend_of[run_id] = backend
         self._bucket(backend)["calls"] += 1
+        self._about[run_id] = {
+            "backend": backend,
+            "node": (kwargs.get("metadata") or {}).get("langgraph_node"),
+            "tools": len(params.get("tools") or kwargs.get("options", {}).get("tools") or []),
+            "messages": len(messages[0]) if messages else 0,
+        }
 
     def on_llm_end(self, response, *, run_id=None, **kwargs):
         backend = self._backend_of.pop(run_id, None)
+        about = self._about.pop(run_id, {})
         for generations in response.generations:
             for generation in generations:
                 message = getattr(generation, "message", None)
@@ -82,6 +92,13 @@ class Meter(BaseCallbackHandler):
                 if backend:
                     self._bucket(backend)["tokens_in"] += usage.get("input_tokens", 0)
                     self._bucket(backend)["tokens_out"] += usage.get("output_tokens", 0)
+                self.calls.append({
+                    **about,
+                    "tokens_in": usage.get("input_tokens", 0),
+                    # None = the server did not report it, which is not the same as 0
+                    "cached": (usage.get("input_token_details") or {}).get("cache_read"),
+                    "tokens_out": usage.get("output_tokens", 0),
+                })
 
     def on_llm_error(self, error, *, run_id=None, **kwargs):
         backend = self._backend_of.pop(run_id, None)
@@ -93,7 +110,10 @@ class Meter(BaseCallbackHandler):
         self.tool_calls.append({"name": name, "input": str(input_str)[:MAX_TOOL_INPUT]})
 
     def as_row(self) -> dict:
+        reported = [c["cached"] for c in self.calls if c["cached"] is not None]
         return {
+            "tokens_cached": sum(reported) if reported else None,
+            "calls": self.calls,
             "n_llm_calls": self.llm_calls,
             "tokens_in": self.tokens_in,
             "tokens_out": self.tokens_out,
@@ -346,8 +366,10 @@ def main() -> int:
     # Heavy import (~5s), only once the guards are in place — same as chat_cli
     from core.agent import app
     from models import LLM as llm_config
+    from preprocessing.trim_context import options
 
     row.update(
+        context=dataclasses.asdict(options()),  # which context options this run really had
         model=llm_config.MODEL_NAME,
         local_model=llm_config.LOCAL_MODEL_NAME,  # HYBRID: the local model next to Nosana
         model_type=llm_config.MODEL_TYPE,
