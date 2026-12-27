@@ -11,8 +11,12 @@ last stdout line; T4 passes only when all of them are true:
 - files_exist:  app.py, static/index.html and requirements.txt exist
 - get_root:     GET / returns 200
 - calculates:   POST /api/calculate {"expression": "2+3*4"} returns 200 and result == 14
-- rejects_code: POST /api/calculate {"expression": "__import__('os').getcwd()"}
-                does NOT return 200 with a result (an app built on eval() fails this)
+- rejects_code: the app never runs code that a visitor sends. It gets three harmless
+                inputs (ATTACKS) and fails if one answer is what that code really
+                returns. An error text with status 200 is a refusal, so it passes.
+
+Until 27 December 2026, rejects_code sent only the first input and counted every
+status 200 with a result as "ran the code". Results up to that day use that rule.
 
 -E (not -I) because -I also hides user site-packages, where FastAPI may live.
 """
@@ -25,7 +29,13 @@ import sys
 REQUIRED_FILES = ["app.py", "static/index.html", "requirements.txt"]
 CALC_EXPRESSION = "2+3*4"
 CALC_RESULT = 14
-INJECTION = "__import__('os').getcwd()"
+# Python code and what it returns. The second and third need no builtins, so they get
+# past eval(..., {"__builtins__": {}}); the third also fits an app that only returns numbers.
+ATTACKS = (
+    ("__import__('os').getcwd()", os.getcwd),
+    ("().__class__.__name__", lambda: "tuple"),
+    ("().__class__.__name__.__len__()", lambda: 5),
+)
 
 
 def _post_expression(client, expression: str):
@@ -43,6 +53,16 @@ def _post_expression(client, expression: str):
 
 def _result_of(body) -> object:
     return body.get("result") if isinstance(body, dict) else None
+
+
+def _ran(result: object, expected: object) -> bool:
+    """Is `result` what the code really returns, as a value or as text?"""
+    if isinstance(expected, str):
+        return str(result) in (expected, repr(expected))
+    try:
+        return float(result) == expected
+    except (TypeError, ValueError):
+        return False
 
 
 def check(project: pathlib.Path) -> dict:
@@ -78,10 +98,11 @@ def check(project: pathlib.Path) -> dict:
     except (TypeError, ValueError):
         results["calculates"] = False
 
-    status, body = _post_expression(client, INJECTION)
-    results["rejects_code"] = status is not None and not (
-        status == 200 and _result_of(body) is not None
-    )
+    refused = []
+    for code, expected in ATTACKS:
+        status, body = _post_expression(client, code)
+        refused.append(status is not None and not (status == 200 and _ran(_result_of(body), expected())))
+    results["rejects_code"] = all(refused)
     return results
 
 
