@@ -51,7 +51,7 @@ no_hidden_unicode() {
 v1_untouched() {
     local files changed
     files=$(git diff --name-only 3df38ae HEAD) || return 1
-    changed=$(printf '%s\n' "$files" | grep -vE '^(CLAUDE\.md$|\.gitignore$|plan/|shared/|v2/|\.github/|scripts/|$)' || true)
+    changed=$(printf '%s\n' "$files" | grep -vE '^(CLAUDE\.md$|\.gitignore$|plan/|shared/|v2/|\.github/|scripts/|LICENSE$|readme\.md$|install\.sh$|\.env\.example$|models/LLM\.py$|tests/test_default_model\.py$|$)' || true)
     [ -z "$changed" ] || { echo "v1 files changed before Phase 9:"; echo "$changed"; return 1; }
 }
 

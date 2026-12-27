@@ -99,10 +99,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Allowed by name: the LICENSE and readme change, and the default local model (2026-12-27).
       - name: No v1 file changed since 3df38ae (tag v1), until Phase 9
         run: |
           files=$(git diff --name-only 3df38ae HEAD)  # fails the step if 3df38ae is missing
-          changed=$(printf '%s\n' "$files" | grep -vE '^(CLAUDE\.md$|\.gitignore$|plan/|shared/|v2/|\.github/|scripts/|$)' || true)
+          changed=$(printf '%s\n' "$files" | grep -vE '^(CLAUDE\.md$|\.gitignore$|plan/|shared/|v2/|\.github/|scripts/|LICENSE$|readme\.md$|install\.sh$|\.env\.example$|models/LLM\.py$|tests/test_default_model\.py$|$)' || true)
           if [ -n "$changed" ]; then
             echo "::error::v1 files changed before Phase 9:"
             echo "$changed"
