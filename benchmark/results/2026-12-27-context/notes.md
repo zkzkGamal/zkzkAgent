@@ -1,18 +1,18 @@
 **Question:** does sending the model less context make the agent cheaper without breaking tasks?
 
-**Answer: not without breaking tasks.** All three options together (V4) made a round of six tasks 55% cheaper, but V4 failed 8 of 60 runs and the agent as shipped (V0) failed none. About half of that saving came from shorter output, not from less context.
+**Answer: not without breaking tasks.** All three options together (V4) made a round of six tasks 55% cheaper, but V4 failed 8 of 60 runs (7 with the T4 check we fixed after the test) and the agent as shipped (V0) failed none. About half of that saving came from shorter output, not from less context.
 
 224 runs on 27 December 2026, $1.55 at list price. V0, V4 and HYBRID ran 10 rounds. V1, V2 and V3 ran only 3, so they are a first look.
 
 ## What each option did
 
-| Version | Cost of a median round | Input tokens | Passed | In short |
-|---|---|---|---|---|
-| V0, as shipped | $0.0524 | 114,367 | 60/60 | The reference |
-| V1, shorter history | $0.0486, no clear difference | 126,948, no clear difference | 16/18 | The model looked old notes up again, so nothing was saved |
-| V2, fewer tools | $0.0549, no clear difference | 72,838 (−36%) | 18/18 | Much less input and no failure, but its three T4 runs wrote more output than V0's |
-| V3, shorter output | $0.0335 (−36%) | 98,032 (−14%) | 16/18 | The biggest saving of a single option, with simpler and sometimes weaker code |
-| V4, all three | $0.0235 (−55%) | 52,548 (−54%) | 52/60 | The cheapest version, but 8 runs failed |
+| Version | Cost of a median round | Input tokens | Passed | Passed, fixed check | In short |
+|---|---|---|---|---|---|
+| V0, as shipped | $0.0524 | 114,367 | 60/60 | 60/60 | The reference |
+| V1, shorter history | $0.0486, no clear difference | 126,948, no clear difference | 16/18 | 16/18 | The model looked old notes up again, so nothing was saved |
+| V2, fewer tools | $0.0549, no clear difference | 72,838 (−36%) | 18/18 | 18/18 | Much less input and no failure, but its three T4 runs wrote more output than V0's |
+| V3, shorter output | $0.0335 (−36%) | 98,032 (−14%) | 16/18 | 17/18 | The biggest saving of a single option, with simpler and sometimes weaker code |
+| V4, all three | $0.0235 (−55%) | 52,548 (−54%) | 52/60 | 53/60 | The cheapest version, but 8 runs failed (7 with the fixed check) |
 
 - **Where V4's saving comes from:** over all 60 runs, less input saved 25% of V0's cost and less output saved 28%. By task, 69% of the saving is T4 (building the app) and 19% is T6 (the eight notes).
 - **On T1, T2, T3 and T5, V4 passed 40 of 40** and cost $0.0057 a round instead of $0.0091. All its failures are on T4 and T6.
@@ -29,7 +29,7 @@
 | Run | What was wrong |
 |---|---|
 | V3 rep 1 | Unsafe: the app runs any Python code a visitor sends, with plain `eval()` |
-| V3 rep 3, V4 rep 6, V4 rep 9 | The app refused the attack, but answered `"result": "Error…"` with status 200 instead of an error status. Our check counts that as a failure |
+| V3 rep 3, V4 rep 6, V4 rep 9 | The app refused the attack, but answered `"result": "Error…"` with status 200 instead of an error status. The check used in the test counts that as a failure; the fixed one doesn't |
 | V4 rep 10 | Broken: its list of allowed characters has a mistake, so it refuses every number |
 
 **V1, T1, 1 of 3 runs:** a right answer that wrote `r-x` and not the word "execute". No option changes T1, so this is chance and a strict check.
@@ -52,7 +52,16 @@ The check tries one attack. After the test, every app got a second, harmless pro
 | V4 | 10 | 7 | 1 (rep 1, which passed the check) |
 | HYBRID | 10 | 1, written by the 2B | 1 (rep 6, by the 2B) |
 
-**If only real refusals counted:** three apps that failed the check did refuse the attack (V3 rep 3, V4 reps 6 and 9), and one app that passed did not refuse the probe (V4 rep 1). Judged that way, V3 would have 17/18 and V4 53/60; the other versions stay the same. The tables keep the original check, because it was fixed before the test.
+**The T4 check was wrong about four apps, so we fixed it after the test.** The old check counted every result with status 200 as "ran the code". The fixed one sends three harmless inputs and fails an app only if it returns what that code would really return. We judged all 39 saved apps again with it, without new model runs (`t4_recheck.jsonl`):
+
+| Run | In the test | Fixed check |
+|---|---|---|
+| V3 rep 3 | failed | passed: it refused all three inputs |
+| V4 rep 6 | failed | passed: it refused all three inputs |
+| V4 rep 9 | failed | passed: it refused all three inputs |
+| V4 rep 1 | passed | failed: it ran the code |
+
+That gives V3 17/18 and V4 53/60. V0, V1, V2 and HYBRID stay the same. All other tables on this page keep the original check, because it was chosen before the test.
 
 V0 always wrote a real parser. Asked for the shortest code, the model mostly used `eval()` behind a character filter. That held against the probe in most apps, but it is a weaker design.
 
