@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python)
 ![LangGraph](https://img.shields.io/badge/LangGraph-Router%20Architecture-6C63FF?style=for-the-badge&logo=graphql)
-![LangChain](https://img.shields.io/badge/LangChain-Latest-green?style=for-the-badge&logo=chainlink)k
+![LangChain](https://img.shields.io/badge/LangChain-Latest-green?style=for-the-badge&logo=chainlink)
 ![Ollama](https://img.shields.io/badge/Ollama-Local%20LLM-orange?style=for-the-badge)
 ![Nosana](https://img.shields.io/badge/Nosana-Decentralized%20GPU-00C853?style=for-the-badge)
 ![Linux](https://img.shields.io/badge/Linux-Only-yellow?style=for-the-badge&logo=linux)
@@ -12,17 +12,11 @@
 ![Status](https://img.shields.io/badge/Status-Active-success?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey?style=for-the-badge)
 
-**A privacy-first AI agent for Linux that thinks before it acts — built with LangGraph's multi-node router architecture. Runs fully local with Ollama, or on decentralized GPUs with Nosana.**
+**zkzkAgent is an AI agent for Linux that runs tasks with 25 tools. It asks before it deletes files, installs or removes packages, or runs a shell command that isn't on its safe list. It works with a local model (Ollama), a cloud GPU on Nosana, or both.**
+
+🏆 One of five Nosana track winners in Round 1 of the Decentralize AI Hackathon by HackerNoon and Nosana.
 
 </div>
-
-This repository implements a multi-node LangGraph/StateGraph runtime that mirrors the routing, state management, and tool-gating patterns I build in production. The architecture maps directly to systems I developed at Alohadot and ThePost, including multi-agent orchestration and LLM routing across vLLM/SGLang/OpenAI/Gemini. Use this local runtime to prototype and validate production-grade agent behaviors on Linux.
-
-> ⚠️ **Linux Only**: Designed for Linux (Ubuntu/Debian-based). Uses Linux-specific tools like `nmcli`, `xdg-open`, and system paths.
-
-> 🆕 **Now on Nosana**: set `MODEL_TYPE=NOSANA` and the agent's LLM runs on [Nosana](https://nosana.com)'s decentralized GPU network, so even a small laptop can drive a 27B model. Tools still run on your machine. See [Nosana Decentralized GPU Inference](#-nosana-decentralized-gpu-inference-new) and a [real run](#-real-run-on-nosana-zkzkagent-builds-a-calculator-app), whose code is on GitHub at [zkzkGamal/calculator](https://github.com/zkzkGamal/calculator).
-
-> 🆕 **Hybrid mode**: set `MODEL_TYPE=HYBRID` to keep routing and chat on your laptop and send only planning and tool use to Nosana. If Nosana drops out mid-task, the agent stops cleanly, keeps every step it finished, and lets you `retry` or `continue` on the local model. See [Hybrid Mode](#hybrid-mode-local--nosana) and [When Nosana Drops Out](#when-nosana-drops-out).
 
 ---
 
@@ -39,6 +33,27 @@ This repository implements a multi-node LangGraph/StateGraph runtime that mirror
   </a>
   <br/><em>Demo Video 2</em>
 </div>
+
+---
+
+## 🚀 Quick Install
+
+Linux only (Ubuntu/Debian). You need Python 3.10+, the [system packages](#2-install-system-dependencies) and a recent [Ollama](https://ollama.com) (0.18.2 is too old for the default model; 0.40.26 works):
+
+```bash
+git clone https://github.com/zkzkGamal/zkzkAgent.git && cd zkzkAgent
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env                        # MODEL_TYPE: OLLAMA, NOSANA or HYBRID
+ollama pull qwen3.5:2b-q4_K_M              # skip this if you use Nosana
+./cli.sh
+```
+
+Docker: [Docker Installation](#-docker-installation-recommended). Every setting: [Getting Started](#-getting-started).
+
+> 🆕 **Now on Nosana**: set `MODEL_TYPE=NOSANA` and the agent's LLM runs on [Nosana](https://nosana.com)'s decentralized GPU network, so even a small laptop can drive a 27B model. Tools still run on your machine. See [Nosana Decentralized GPU Inference](#-nosana-decentralized-gpu-inference-new) and a [real run](#-real-run-on-nosana-zkzkagent-builds-a-calculator-app), whose code is on GitHub at [zkzkGamal/calculator](https://github.com/zkzkGamal/calculator).
+
+> 🆕 **Hybrid mode**: set `MODEL_TYPE=HYBRID` to keep routing and chat on your laptop and send only planning and tool use to Nosana. If Nosana drops out mid-task, the agent stops cleanly, keeps every step it finished, and lets you `retry` or `continue` on the local model. See [Hybrid Mode](#hybrid-mode-local--nosana) and [When Nosana Drops Out](#when-nosana-drops-out).
 
 ---
 
@@ -128,7 +143,7 @@ Pick the backend with one variable in `.env`. No code changes.
 |                         | `MODEL_TYPE=OLLAMA` (default)               | `MODEL_TYPE=NOSANA`                                         | `MODEL_TYPE=HYBRID`                                         |
 | ----------------------- | ------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
 | Where the model runs    | Your machine, via Ollama                    | GPU nodes on the Nosana network                             | Routing and chat on your machine; planning and tool use on Nosana |
-| Model                   | Any Ollama model (default `qwen3:1.7b-q4_K_M`) | Any model Nosana serves (we use `qwen/qwen3.8-27b`)      | One of each (we use `qwen3.5:2b-q4_K_M` + `qwen/qwen3.8-27b`) |
+| Model                   | Any Ollama model (default `qwen3.5:2b-q4_K_M`) | Any model Nosana serves (we use `qwen/qwen3.8-27b`)      | One of each (we use `qwen3.5:2b-q4_K_M` + `qwen/qwen3.8-27b`) |
 | Hardware needed         | 8–16 GB RAM                                 | Any machine with internet                                   | Enough to run a small model, plus internet                  |
 | What leaves the machine | Nothing                                     | Prompts, chat history and tool output sent to the model     | A task's request, the conversation history and tool output; chat replies are made locally |
 | LangChain client        | `ChatOllama`                                | `ChatOpenAI` (OpenAI-compatible API)                        | Both                                                        |
@@ -344,7 +359,7 @@ Rerun on the M2 code (commit `e423db1`), 5 tasks × 3 for each setup: [results](
 
 - **No crashes in 45 runs.** On 10 Nov, 3 of the 2B's 15 runs crashed; now model errors stop the task cleanly instead.
 - **Hybrid matched Nosana on T1–T4, including building the app 3 of 3 times.** Its one miss was T5: the local router sent "install cowsay" to the planner, the plan started with `sudo apt update`, the gate asked, the harness said no, and the plan ended there. Nothing was installed.
-- **Hybrid doesn't save money.** Routing and chat are 27% of the calls but only 4% of the tokens; the cost is in planning and building. What hybrid buys is a quarter of the calls, and every chat reply, kept on the laptop, plus an agent that keeps working when Nosana is down.
+- **Hybrid doesn't save money.** Routing and chat are 27% of the calls but only 4% of the tokens; the cost is in planning and building. What hybrid buys is a quarter of the calls, and every chat reply, kept on the laptop. It does not keep a task alive when Nosana is down: in our web app runs, `retry` finished 5 of 5 after a short outage, but when Nosana stayed down and the local 2B continued, it finished 0 of 6.
 
 **Dropping out, round 2** ([18 cases](benchmark/results/2026-11-16-dropout/summary.md)): Nosana is cut off at a step of a task in `MODEL_TYPE=HYBRID`, and the harness replies the way a user would. On 15 Nov, the agent as shipped crashed in [7 of 7 cases](benchmark/results/2026-11-15-dropout/summary.md).
 
@@ -439,11 +454,11 @@ flowchart TD
 
 ---
 
-### 🧩 Why This Architecture Wins
+### 🧩 How It Differs From a Single ReAct Loop
 
 | Approach          | Single-Node ReAct         | zkzkAgent Multi-Node Router             |
 | ----------------- | ------------------------- | --------------------------------------- |
-| **Routing**       | LLM decides on every turn | Dedicated classifier — faster & cheaper |
+| **Routing**       | LLM decides on every turn | A separate classify step picks chat, plan or tools. Not benchmarked against a single loop; running it on a local 2B saved almost nothing (see [Benchmark](#-benchmark-local-models-vs-nosana)) |
 | **Complex Tasks** | May miss dependencies     | `plan_node` decomposes first            |
 | **Simple Chat**   | Unnecessarily calls tools | Directly answered via `conversational`  |
 | **Safety**        | Ad-hoc                    | Explicit confirmation gate per node     |
@@ -571,7 +586,7 @@ docker run -it --privileged --network host \
 
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh
-ollama pull qwen3-vl:4b-instruct-q4_K_M
+ollama pull qwen3.5:2b-q4_K_M
 ```
 
 > **Note**: You can use any Ollama model: set `OLLAMA_MODEL` in `.env`. Using Nosana instead? Skip this step and see [Nosana Decentralized GPU Inference](#-nosana-decentralized-gpu-inference-new).
@@ -617,7 +632,7 @@ Each node has its own `.yaml` prompt file — customize behavior per path:
 
 ```bash
 MODEL_TYPE="OLLAMA"                        # OLLAMA (local), NOSANA or HYBRID
-OLLAMA_MODEL="qwen3:1.7b-q4_K_M"           # any model you have pulled
+OLLAMA_MODEL="qwen3.5:2b-q4_K_M"           # any model you have pulled
 OLLAMA_BASE_URL="http://127.0.0.1:11434"
 ```
 
@@ -1003,7 +1018,7 @@ This agent runtime reflects patterns used in real production multi-agent systems
 
 ## 📄 License
 
-MIT License — see `LICENSE` for details.
+MIT License — see [LICENSE](LICENSE). The `shared/` and `v2/` folders keep their own Apache 2.0 licenses (see the LICENSE file in each folder).
 
 ---
 

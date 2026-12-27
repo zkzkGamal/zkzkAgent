@@ -12,7 +12,7 @@ from langchain_openai import ChatOpenAI
 base_dir = pathlib.Path(__file__).resolve().parent.parent
 load_dotenv(base_dir / ".env")
 
-DEFAULT_LOCAL_MODEL = "qwen3:1.7b-q4_K_M"
+DEFAULT_LOCAL_MODEL = "qwen3.5:2b-q4_K_M"
 NOSANA_URL = "https://inference.nosana.com/v1"
 MODEL_TYPES = ("OLLAMA", "NOSANA", "HYBRID")
 

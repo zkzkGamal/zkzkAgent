@@ -57,8 +57,8 @@ else
 fi
 
 # Pull the default model
-echo -e "${BLUE}📥 Pulling Qwen-VL model (this may take a while)...${NC}"
-ollama pull qwen3-vl:4b-instruct-q4_K_M
+echo -e "${BLUE}📥 Pulling the default model (this may take a while)...${NC}"
+ollama pull qwen3.5:2b-q4_K_M
 
 echo -e "${GREEN}✨ Installation Complete!${NC}"
 echo -e "${BLUE}--------------------------------------------------${NC}"
