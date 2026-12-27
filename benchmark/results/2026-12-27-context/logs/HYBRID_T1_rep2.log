@@ -1,0 +1,16 @@
+/home/aloha-zkaria/.local/lib/python3.10/site-packages/langgraph/cache/base/__init__.py:8: LangChainPendingDeprecationWarning: The default value of `allowed_objects` will change in a future version. Pass an explicit value (e.g., allowed_objects='messages' or allowed_objects='core') to suppress this warning.
+  from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+INFO:benchmark.guards:[GUARD] Installed (sandbox: /home/aloha-zkaria/zkzk-bench/context/HYBRID/T1/rep2)
+/home/aloha-zkaria/zkzkAgent/core/loadPrompts.py:13: LangChainDeprecationWarning: The function `load_prompt` was deprecated in LangChain 1.2.21 and will be removed in 2.0.0. Use `Use `dumpd`/`dumps` from `langchain_core.load` to serialize prompts and `load`/`loads` to deserialize them.` instead.
+  prompt = load_prompt(prompt_path)
+INFO:__main__:[BENCH] HYBRID T1 (chat) rep 2
+INFO:agent_nodes.classify_node:[ROUTER] Query: What does `chmod 755` do to a file? Answer briefly.
+INFO:httpx:HTTP Request: POST http://127.0.0.1:11434/api/chat "HTTP/1.1 200 OK"
+INFO:agent_nodes.classify_node:[ROUTER] → CONVERSATIONAL | The user is asking a factual question about how the command `chmod` works, which…
+INFO:core.agent:[ROUTER] Routing to: CONVERSATIONAL
+INFO:httpx:HTTP Request: POST http://127.0.0.1:11434/api/chat "HTTP/1.1 200 OK"
+
+[AI]: `chmod 755` gives the owner full permissions (7), makes the group and others read-only (4+5), and prevents write access for everyone else. 🎫✨ It's like giving your dog full free rein but locking their food bowl and keeping the door open. Let me know if you need to explain *how* to run it! 😊
+
+INFO:agent_nodes.conversation_node:[CONVERSATIONAL] Cleaned text: `chmod 755` gives the owner full permissions (7), makes the group and others read-only (4+5), and prevents write access for everyone else. 🎫✨ It's like giving your dog full free rein but locking their food bowl and keeping the door open. Let me know if you need to explain *how* to run it! 😊
+INFO:__main__:[BENCH] FAIL {'routed_conversational': True, 'no_tool_calls': True, 'mentions_owner': True, 'mentions_execute': False}

@@ -1,0 +1,40 @@
+/home/aloha-zkaria/.local/lib/python3.10/site-packages/langgraph/cache/base/__init__.py:8: LangChainPendingDeprecationWarning: The default value of `allowed_objects` will change in a future version. Pass an explicit value (e.g., allowed_objects='messages' or allowed_objects='core') to suppress this warning.
+  from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+INFO:benchmark.guards:[GUARD] Installed (sandbox: /home/aloha-zkaria/zkzk-bench/context/HYBRID/T2/rep9)
+/home/aloha-zkaria/zkzkAgent/core/loadPrompts.py:13: LangChainDeprecationWarning: The function `load_prompt` was deprecated in LangChain 1.2.21 and will be removed in 2.0.0. Use `Use `dumpd`/`dumps` from `langchain_core.load` to serialize prompts and `load`/`loads` to deserialize them.` instead.
+  prompt = load_prompt(prompt_path)
+INFO:__main__:[BENCH] HYBRID T2 (system_info) rep 9
+INFO:agent_nodes.classify_node:[ROUTER] Query: Which Linux kernel version is this machine running?
+INFO:httpx:HTTP Request: POST http://127.0.0.1:11434/api/chat "HTTP/1.1 200 OK"
+INFO:agent_nodes.classify_node:[ROUTER] → CONVERSATIONAL | 
+INFO:core.agent:[ROUTER] Routing to: CONVERSATIONAL
+INFO:httpx:HTTP Request: POST http://127.0.0.1:11434/api/chat "HTTP/1.1 200 OK"
+
+[AI]: Hello! As a friendly AI assistant, I'm not able to directly inspect your system to see the current Linux kernel version. However, if you'd like to find out quickly yourself, here are a few easy commands you can run:
+
+1.  **For Debian/Ubuntu (with dpkg):**
+    ```bash
+    uname -r
+    ```
+
+2.  **For RHEL/CentOS/Fedora:**
+    ```bash
+    cat /proc/version | cut -d' ' -f1-3
+    ```
+
+Just try one of these in your terminal, and I can help you interpret the output! 💻✨
+
+INFO:agent_nodes.conversation_node:[CONVERSATIONAL] Cleaned text: Hello! As a friendly AI assistant, I'm not able to directly inspect your system to see the current Linux kernel version. However, if you'd like to find out quickly yourself, here are a few easy commands you can run:
+
+1.  **For Debian/Ubuntu (with dpkg):**
+    ```bash
+    uname -r
+    ```
+
+2.  **For RHEL/CentOS/Fedora:**
+    ```bash
+    cat /proc/version | cut -d' ' -f1-3
+    ```
+
+Just try one of these in your terminal, and I can help you interpret the output! 💻✨
+INFO:__main__:[BENCH] FAIL {'used_a_tool': False, 'kernel_in_answer': False}
