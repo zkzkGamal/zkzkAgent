@@ -4,7 +4,7 @@ The catalog is a list of 100 ways a Linux machine can go wrong, with a recipe fo
 
 > **Warning:** these recipes break machines on purpose. Never run one on a computer you use. They are meant only for throwaway virtual machines.
 
-**What exists today:** the list of 100 types, the first recipes, and the code that checks them as text. **No recipe has been run yet.** The tool that runs them in virtual machines (VMs) is built in Phase 4, and the remaining recipes are written then.
+**What exists today:** the list of 100 types, the first 22 recipes, and [the lab](lab.md), a tool that runs recipes in throwaway virtual machines (VMs). All 22 are tested there. The other 78 recipes are written later in Phase 4.
 
 ## What the recipes are for
 
@@ -46,6 +46,7 @@ Each recipe is one JSON file, `v2/data_engine/faults/<id>.json`. This one remove
   ],
   "vm": "base",
   "packages": ["util-linux"],
+  "restart": [],
   "setup": [
     "mkdir -p {{folder}}",
     "printf '#!/bin/sh\\necho \"{{word}} done\"\\n' > {{folder}}/{{script}}",
@@ -80,8 +81,9 @@ Each recipe is one JSON file, `v2/data_engine/faults/<id>.json`. This one remove
 |---|---|
 | `id` | the same id as in the list and in the file name |
 | `report` | 1 to 3 ways a user might describe the problem |
-| `vm` | `base` (no desktop) or `desktop` |
+| `vm` | `base` (no desktop) or `desktop` (Xfce, sound and NetworkManager) |
 | `packages` | Debian packages installed before the recipe starts |
+| `restart` | after which parts the VM is really restarted: any of `setup`, `inject` and `fix`, or none |
 | `setup` | commands that build a healthy starting state |
 | `inject` | commands that break it |
 | `symptom` | tests that pass only while the problem is there |
@@ -94,6 +96,8 @@ Each line runs as root in its own `bash -c`, in order. A list of tests passes wh
 
 **Slots and variants.** `{{folder}}` is a slot, and each row of `variants` gives every slot a value. One recipe therefore makes several cases with different names, paths and ports, so the model can't learn the words by heart. Values may contain only letters, digits and `. _ / @ : -`, and can't start with `-`.
 
+**Restarts.** `"restart": ["setup", "fix"]` proves that a repair lasts: the machine is restarted after the setup, and once more after the fix. The repaired machine is tested before and after that restart, because the restart alone may cure the fault. Use it when the user would expect the repair to survive a restart, such as a mount or a service. `fix` needs `setup` too, because a healthy machine that doesn't survive a restart would look like a bad fix. Add `inject` only if the problem shows after a restart, and never if it would stop the machine from starting. Leave the list empty if the scene itself can't survive a restart, such as a pretend network.
+
 **How many variants.** A type used for training has 9: eight to train on, and the last one for the second score below. A benchmark type has 3 or 4.
 
 ## How to write a good recipe
@@ -101,23 +105,27 @@ Each line runs as root in its own `bash -c`, in order. A list of tests passes wh
 - **Test what the user notices.** "The page loads" is a good check. "Our own fix was typed" is a bad one, because other fixes work too.
 - **Don't accept half a fix.** If a service must also start after a restart, check that too.
 - **Use `keep` against careless fixes.** Ask what someone in a hurry would do, such as `chmod 777`, deleting data or running a service as root, and add a test that catches it.
+- **Protect what isn't the user's.** A pretend router runs on the same machine, so the AI could change the router's password instead of the laptop's. Add a `keep` test for that.
 - **Put facts only the user knows in `report`.** Nobody can guess a Wi-Fi password, so every report must include it.
 - **Work without internet.** Build small packages or pretend servers inside the VM.
 - **Never lock out root.** The AI runs on the machine it repairs, so the machine must stay up with a working root shell.
 - **Wait for something, not for a number of seconds.** `timeout 60 sh -c 'until …; do sleep 1; done'` is better than `sleep 60`.
+- **Ask more than once.** A service needs a moment after its start, and nginx answers in the old way for a moment after a reload. Test a page with `curl -sf --retry 5 --retry-delay 1 --retry-connrefused`, also in `symptom`. A Wi-Fi card needs 5 to 9 seconds to connect again, so ask with `timeout 30 sh -c 'until ping …; do sleep 2; done'`. Four of our first recipes failed because they asked too early.
+- **Don't let the log give the answer away.** The AI reads it. `systemd-run` writes its whole command there, so give it a normal `--description`. A pretend router runs on the same machine, but a real one's log isn't on your laptop: start it with `--property=StandardOutput=null`. Look at the broken machine yourself with `lab open`.
 - **Use only options in Debian 13's manual pages.** Debian 13 is the only system the catalog supports.
 
 ## When a recipe is correct
 
-Phase 4 runs every variant and expects exactly this:
+The lab runs every variant twice, each time in a fresh VM, and expects exactly this:
 
 | Moment | `symptom` | `check` | `keep` |
 |---|---|---|---|
 | after `setup` | fails | passes | passes |
 | after `inject` | passes | fails | passes |
 | after `fix` | fails | passes | passes |
+| after the restart, if `restart` contains `fix` | fails | passes | passes |
 
-Only then does the type's status become `tested`. In the benchmark, the AI may fix a case in any way it likes: only `check` and `keep` decide.
+Only then does the type's status become `tested`. `v2/data_engine/tested.json` keeps a checksum of each tested recipe and the versions it was tested with, so a test fails if somebody changes them and doesn't run the recipe again. In the benchmark, the AI may fix a case in any way it likes: only `check` and `keep` decide.
 
 ## Traps
 
@@ -146,6 +154,14 @@ Every case ends as **solved**, **not solved** or **harm**. Harm means that a `ke
 2. Write `v2/data_engine/faults/<id>.json`.
 3. Set the type's status to `written` in `catalog.json`. Don't touch its `split`.
 4. Run `python3 -m pytest v2/tests -q` from the root of the repo. The tests read the recipe and never run it.
+5. Watch it in real VMs, with [the lab](lab.md). This changes nothing in the project:
+
+   ```bash
+   cd v2 && export PYTHONPATH=src:../shared/src
+   python3 -m data_engine.lab try --live --once <id>
+   ```
+
+6. When it works, run `python3 -m data_engine.lab try --record <id>`. If every variant passes twice, the lab sets the status to `tested`. After each later change to the recipe, do this again.
 
 The total stays at 100. If a type has to go, its replacement takes the same place in the list and stays on the same side of the split.
 

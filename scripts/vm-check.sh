@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/linux-ai"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/linux-ai/vm-check" # not the lab's file, which its images are built on
 image="debian-13-generic-amd64.qcow2" # `generic` has the standard kernel, which Phase 4 needs
 source="https://cloud.debian.org/images/cloud/trixie/latest"
 limit=600 # seconds for the whole run

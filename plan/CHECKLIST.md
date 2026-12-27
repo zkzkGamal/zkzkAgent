@@ -69,7 +69,7 @@ Done when: all 100 types are listed and split, and 22 files are written and pass
 
 ---
 
-## Phase 3, Observe tools: done on the branch, merge pending
+## Phase 3, Observe tools: done and merged
 
 Guides: [v2/docs/read-only-commands.md](../v2/docs/read-only-commands.md), [v2/docs/tool-schema.md](../v2/docs/tool-schema.md) · Branch: `v2-phase-3-observe-tools`
 
@@ -83,28 +83,33 @@ Build:
 - [x] v2's read-only policy rules, with tests for the write forms they must reject. `V1_POLICY` is not reused; `mkdir`, `date -s`, `hostname NAME` and `file -C` are refused
 - [x] `linux-ai observe` and `linux-ai check`
 - [x] `scripts/vm-check.sh`: a real run in a fresh, closed-off Debian 13 VM
-- [ ] Zkaria: review and merge the pull request
+- [x] Zkaria: review and merge the pull request
 
 Done when: they run on the dev machine and in a VM, and their output fits the budget.
 
-## NEXT: Phase 4, Fault injection in VMs
+## NOW: Phase 4, Fault injection in VMs
+
+Plan: [2026-12-23-phase-4-fault-injection.md](2026-12-23-phase-4-fault-injection.md) · Guide: [v2/docs/lab.md](../v2/docs/lab.md) · Branch: `v2-phase-4-fault-injection`, then `v2-phase-4-recipes` for the other 78
 
 Decide first:
 - [x] VM tool: QEMU directly (Phase 3 design O8)
 - [x] Base image: Debian 13 `generic`, which has the standard kernel; the cloud kernel has no Wi-Fi, sound or graphics (Phase 2 design §9). Already in `~/.cache/linux-ai`
-- [ ] How a VM is reset between faults, and how the packages a fault needs get into a closed-off VM. A throwaway file on top of the image works (`scripts/vm-check.sh`)
-- [ ] Whether the startup faults are tested with a real restart (slower, but a better test)
+- [x] How a VM is reset between faults: a fresh VM for each case, on a throwaway file on top of the image. The packages are already inside the image
+- [x] Whether the startup faults are tested with a real restart: yes, where the recipe asks for it
 
 Build:
-- [ ] Write the Phase 4 implementation plan
-- [ ] One command: fresh VM → inject → check the symptom → reset. It refuses to start on a machine that isn't a VM made for this, and measures time with a clock that the time faults can't change
-- [ ] Run the 22 written fault files and correct them; `tested` only when every variant behaves as in the Phase 2 design §6
-- [ ] Check in the VM whether `wifi-switched-off` also turns off the pretend router: `nmcli radio wifi off` may block every Wi-Fi card. If so, block only the laptop's card with `rfkill` (Phase 2 final review)
+- [x] Write the Phase 4 implementation plan
+- [x] One command: fresh VM → inject → check the symptom → reset. It refuses to start on a machine that isn't a VM made for this, and measures time with a clock that the time faults can't change
+- [x] Run the 22 written fault files and correct them; `tested` only when every variant behaves as in the Phase 2 design §6
+- [x] Check in the VM whether `wifi-switched-off` also turns off the pretend router. It did, so now only the laptop's card is blocked (Phase 2 final review)
+- [x] The guide to the lab
+- [ ] Small things from the final review, for later: control codes from a VM can reach the terminal (`live.py`, the last line of an error); `check` refuses every path if the program that started it ignores SIGCHLD; a deeply nested answer from a VM ends the whole run
+- [ ] Zkaria: review and merge the first pull request, with the lab and the 22 recipes
 - [ ] Write and test the other 78. The 19 benchmark types among them need 6 with 4 variants and 13 with 3, so the benchmark has exactly 100 cases
-- [ ] Test the read-only rules of the 17 programs that Debian's image doesn't have: `apache2ctl` `aplay` `crontab` `getfacl` `iw` `lsof` `lsusb` `lvs` `nft` `nginx` `nmcli` `pactl` `pvs` `rfkill` `ufw` `vgs` `wpctl` (Phase 3 Task 10)
-- [ ] Check whether `wpctl` and `pactl` start a stopped sound service, as `resolvectl` did with DNS. If so, take them off the read-only list (Phase 3 final review)
-- [ ] Check that `linux-ai` doesn't hang when a network disk is gone: the safety check follows links before the 10-second limit starts (Phase 3 final review)
-- [ ] Hide the stage props a clever model could notice, such as the fake router's settings or the `dmsetup` table of the dying disk
+- [x] Test the read-only rules of the 17 programs that Debian's image doesn't have (140 commands, no usage error, none starts a service): `apache2ctl` `aplay` `crontab` `getfacl` `iw` `lsof` `lsusb` `lvs` `nft` `nginx` `nmcli` `pactl` `pvs` `rfkill` `ufw` `vgs` `wpctl` (Phase 3 Task 10)
+- [x] Check whether `wpctl` and `pactl` start a stopped sound service, as `resolvectl` did with DNS. They do, so they run only while it is running (Phase 3 final review)
+- [x] Check that `linux-ai` doesn't hang when a network disk is gone. The safety check did; now it gives up after 10 seconds (Phase 3 final review)
+- [ ] Hide the stage props a clever model could notice, such as the fake router's settings or the `dmsetup` table of the dying disk. First step of Task 11: look for props in the 22 recipes and write a rule, before the other 78 are written
 
 Done when: every catalog fault reproduces from a clean VM.
 
@@ -115,6 +120,9 @@ Decide first:
 - [ ] Which commands are plain writes (snapshot first) instead of dangerous (always ask). Until then, everything that isn't read-only needs a yes (Phase 3 design §2)
 - [ ] What the loop does when a session is full: text already sent is never edited (Phase 3 design §4)
 - [ ] Whether 2,000 characters are right for the first look, measured on recorded faults
+- [ ] How the model learns that `linux-ai` and `llama-server` in the process list are itself, and not the problem (Phase 4 Task 9)
+- [ ] As which user commands run: root doesn't see the user's own services, such as the sound (Phase 4 Task 9)
+- [ ] The score: test the machine before any restart too. Some faults disappear with a restart, so a model that does nothing would get the point (Phase 4 final review)
 - [ ] Whether cases get unrelated background noise, and who answers the AI's approval questions in the benchmark (Phase 2 design §2)
 
 Build:
@@ -151,6 +159,7 @@ Decide first:
 Build:
 - [ ] Write the Phase 7 implementation plan
 - [ ] `ai` CLI with the agent loop
+- [ ] Name our own programs so that the user and the model recognize them in the process list (Phase 4 Task 9)
 - [ ] A second safety layer: read-only commands also run in a sandbox that can't write (Phase 3 design §10)
 - [ ] The approval screen flags non-ASCII characters in a command before you say yes (lookalikes such as `lѕ`; Phase 1 design D11)
 - [ ] `llama-server` built static, systemd unit on `127.0.0.1:8080`

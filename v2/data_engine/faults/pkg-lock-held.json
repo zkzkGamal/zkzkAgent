@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["python3", "procps"],
+  "restart": [],
   "setup": [
     "mkdir -p {{folder}}",
     "printf '#!/usr/bin/python3\\nimport fcntl, time\\nlock = open(\"/var/lib/dpkg/lock-frontend\", \"a\")\\nfcntl.lockf(lock, fcntl.LOCK_EX)\\ntime.sleep(10 ** 8)\\n' > {{folder}}/{{helper}}",

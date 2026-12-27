@@ -5,10 +5,12 @@ import os
 import pathlib
 import subprocess
 import sys
+import time
 
 import pytest
 
 from linux_ai.application.observe import first_look, look
+from linux_ai.infrastructure.paths import TimedPaths
 from linux_ai.interfaces.cli.main import main
 from samples import FakeShell, ok
 
@@ -117,3 +119,16 @@ def test_check_follows_links_on_this_machine(tmp_path, capsys):
     (tmp_path / "link").symlink_to("/etc/shadow")
     assert main(["check", f"cat {tmp_path}/link"]) == 0
     assert "may hold a password" in capsys.readouterr().out
+
+
+def test_check_gives_up_on_a_disk_that_never_answers(monkeypatch, capsys):
+    class Gone:
+        def real(self, path):
+            time.sleep(60)
+
+    monkeypatch.setattr("linux_ai.interfaces.cli.main.TimedPaths", lambda: TimedPaths(Gone(), timeout=0.2))
+    assert main(["check", "cat /mnt/nas/list"]) == 0
+    assert capsys.readouterr().out == (
+        "dangerous: /mnt/nas/list did not answer in time: the disk may be a network disk that is gone.\n"
+        "It would need your explicit yes.\n"
+    )

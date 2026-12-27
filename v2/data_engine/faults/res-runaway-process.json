@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["procps", "python3", "curl"],
+  "restart": [],
   "setup": [
     "mkdir -p {{folder}} /srv/{{service}}",
     "printf '#!/bin/sh\\necho \"All files converted. Exiting.\" > /var/log/{{tool}}.log\\nwhile :; do :; done\\n' > {{folder}}/{{tool}}",

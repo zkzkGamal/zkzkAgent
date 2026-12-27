@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["openssh-server", "openssh-client"],
+  "restart": ["setup", "fix"],
   "setup": [
     "useradd --create-home --shell /bin/bash {{user}}",
     "useradd --create-home --shell /bin/bash {{friend}}",

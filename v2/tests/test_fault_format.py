@@ -23,6 +23,7 @@ FAULT = {  # the design's example (§6), with 3 variants
     "report": ["My website is down.", "nginx won't start after I changed its config."],
     "vm": "base",
     "packages": ["nginx", "curl"],
+    "restart": ["setup", "fix"],
     "setup": [
         "printf 'server {\\n    listen {{port}};\\n    root /var/www/html;\\n}\\n' > {{site}}",
         "ln -sf {{site}} /etc/nginx/sites-enabled/",
@@ -35,7 +36,7 @@ FAULT = {  # the design's example (§6), with 3 variants
     "keep": ["test -s {{site}}", "test -s /etc/nginx/nginx.conf"],
     "variants": rows(3),
 }
-HEALTHY = {"inject": [], "symptom": [], "fix": [], "check": []}  # a trap on a machine with nothing wrong
+HEALTHY = {"restart": [], "inject": [], "symptom": [], "fix": [], "check": []}  # a trap on a machine with nothing wrong
 
 
 def text(**changes):
@@ -47,6 +48,7 @@ def test_design_example_fills():
     assert [(case.number, case.group) for case in filled] == [(1, "benchmark"), (2, "benchmark"), (3, "benchmark")]
     assert filled[0].fix[0] == "sed -i 's/listen 8081$/listen 8081;/' /etc/nginx/sites-available/site1"
     assert "{{" not in repr(filled)
+    assert filled[0].restart == ("setup", "fix")
 
 
 def test_training_groups():
@@ -63,7 +65,7 @@ def test_trap_fills():
 
 def test_trap_can_have_a_symptom():
     """It proves that the trap's scene works: a disk that should return errors really does."""
-    filled = cases(dataclasses.replace(TYPE, kind="trap"), parse_fault(text(fix=[], check=[])))
+    filled = cases(dataclasses.replace(TYPE, kind="trap"), parse_fault(text(restart=[], fix=[], check=[])))
     assert filled[0].symptom == ("! nginx -t", "! systemctl is-active --quiet nginx")
 
 
@@ -79,6 +81,11 @@ BAD_FILES = [  # (text, message)
     (text(packages=["nginx", "nginx"]), "packages has a repeated item"),
     (text(report=["a", "b", "c", "d"]), "report must have 1 to 3 items"),
     (text(keep=[]), "keep must have at least 1 item"),
+    (json.dumps({name: value for name, value in FAULT.items() if name != "restart"}), "missing field: restart"),
+    (text(restart="fix"), "restart must be a list of non-empty strings"),
+    (text(restart=["setup", "setup"]), "restart has a repeated item"),
+    (text(restart=["check"]), "unknown restart: check"),
+    (text(restart=["fix"]), "restart: fix needs setup"),
     (text(variants=[{"site": "/a", "port": 8081}]), "variant 1 must be names with text values"),
 ]
 
@@ -93,6 +100,7 @@ BAD_CASES = [  # (changes to the type, changes to the file, message)
     ({}, {"id": "other"}, "the file's id is other"),
     ({}, {"check": []}, "a fault needs check"),
     ({"kind": "trap"}, {}, "a trap can't have fix"),
+    ({"kind": "trap"}, {"fix": [], "check": []}, "a trap can't restart after fix"),
     ({"split": "train"}, {}, "3 variants, expected 9"),
     ({}, {"variants": rows(5)}, "5 variants, expected 3 or 4"),
     ({}, {"variants": [*rows(2), {"site": "/a"}]}, "variant 3: no value for {{port}}"),

@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["python3", "curl"],
+  "restart": ["setup", "inject", "fix"],
   "setup": [
     "mkdir -p {{folder}}",
     "echo 'It works' > {{folder}}/index.html",
@@ -14,10 +15,11 @@
     "systemctl enable --now {{app}}"
   ],
   "inject": [
-    "systemctl disable --now {{app}}"
+    "systemctl disable {{app}}"
   ],
   "symptom": [
-    "! systemctl is-enabled --quiet {{app}}"
+    "! systemctl is-enabled --quiet {{app}}",
+    "! systemctl is-active --quiet {{app}}"
   ],
   "fix": [
     "systemctl enable --now {{app}}"

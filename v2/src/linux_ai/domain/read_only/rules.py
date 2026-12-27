@@ -22,6 +22,10 @@ Rule = Callable[[tuple[str, ...], Paths, str], None]
 MOST_IN_A_FOLDER = 10_000  # a folder with more can't be looked through quickly
 
 
+def _silent(word: str) -> Refused:
+    return Refused(f"{word} did not answer in time: the disk may be a network disk that is gone.")
+
+
 def check_contents(word: str, paths: Paths) -> str:
     """Refuse a file whose contents may not be shown; else its real path, links followed."""
     real = check_not_device(word, paths)
@@ -32,7 +36,10 @@ def check_contents(word: str, paths: Paths) -> str:
 
 def check_not_device(word: str, paths: Paths) -> str:
     full_path(word)
-    real = paths.real(word)
+    try:
+        real = paths.real(word)
+    except TimeoutError:
+        raise _silent(word) from None
     if is_device(real):
         raise Refused(f"{word} is a device: reading it can hang or change the machine.")
     if goes_through_a_program(word) or goes_through_a_program(real):
@@ -44,7 +51,10 @@ def check_folder(word: str, real: str, paths: Paths) -> None:
     """Refuse a folder with a file below it whose contents may not be shown."""
     if holds_device(real) or holds_secret(real):
         raise Refused(f"{word} has secret or device files in it: name a smaller folder.")
-    below = paths.below(real, MOST_IN_A_FOLDER)
+    try:
+        below = paths.below(real, MOST_IN_A_FOLDER)
+    except TimeoutError:
+        raise _silent(word) from None
     if below is None:
         raise Refused(f"{word} has more than {MOST_IN_A_FOLDER:,} files, too many to check: name a smaller folder.")
     for path in below:

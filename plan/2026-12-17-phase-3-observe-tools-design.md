@@ -143,7 +143,7 @@ Applied to collectors and to the model's own probes, in this order:
 
 | Kind | For | What happens |
 |---|---|---|
-| Log | `journalctl`, files in `/var/log` | Lines that differ only in their numbers become one line, in the order they first appeared: `… (31 times, last 10:52:10)` |
+| Log | `journalctl`, files in `/var/log` | Lines that differ only in their numbers become one line, in the order they first appeared: `… (31 times, last 10:52:10)`. Since Phase 4 the line also names up to three other devices, addresses or services (`also sda2, sda3`), and a stack trace of the kernel becomes one line, `(stack trace, 27 lines not shown)`: two memory kills gave 54 such lines, and they pushed 26 lines out of the first look |
 | Table | `df`, `free`, `ps`, `ss`, `ip`, `lsblk`, `systemctl list-…` and similar | Runs of spaces become one space |
 | Exact | everything else, such as `cat` of a settings file | Nothing. Spaces at the start of a line can matter, and the model needs the exact text to fix it |
 
@@ -214,6 +214,8 @@ One function in `infrastructure/` runs a read-only command. It takes the checked
 - **Fixed search path** `/usr/sbin:/usr/bin:/sbin:/bin`. A fake `cat` in the user's folder is never used, and `sshd` and `nginx` are found for a normal user too.
 - **Clean environment:** English output (`LC_ALL=C.UTF-8`), no pager, no colors, and only the few variables that are needed, such as the proxy settings and the user's session bus. This machine itself is never asked through a proxy.
 - **10 seconds**, then the command and its children are stopped, and the model reads `no answer after 10 seconds`, or `stopped after 10 seconds: the end may be missing` if there was some output. On a dying disk, that is a finding in itself.
+- **10 seconds for following a path** too (Phase 4). The check follows links before the command runs, and with a network disk that was gone it waited for ever; not even Ctrl+C ended it. Now the command is refused, with the reason.
+- **`wpctl` and `pactl` run only while the sound service runs** (Phase 4). Measured on Debian 13: they start a stopped one through its socket. `systemctl --user is-active` is asked first, and it starts nothing.
 - **200,000 bytes** at most are kept: the start and the end, because the newest lines of a log come last (final review).
 
 ## 10. Approaches

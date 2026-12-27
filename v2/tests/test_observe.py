@@ -2,11 +2,15 @@
 
 import random
 
+import pytest
+
 from linux_ai.application.observe import command_blocks, first_look, look
 from linux_ai.domain.collectors import COLLECTOR_SPECS
 from linux_ai.domain.ran import Ran
+from linux_ai.domain.read_only import classify
 from linux_ai.domain.reply import COLLECTORS
 from linux_ai.domain.shorten import FIRST_LOOK_CHARS, STEP_CHARS
+from fake_paths import NO_LINKS
 from samples import HEALTHY, FakeShell, ok
 
 
@@ -92,6 +96,36 @@ def test_only_the_checked_words_run():
 def test_command_without_output():
     shell = FakeShell(commands={("swapon", "--show"): ok("")})
     assert command_blocks(shell, [("swapon --show", ("swapon", "--show"))]) == "$ swapon --show\nexit 0"
+
+
+SOUND = [
+    ("wpctl status", ("systemctl", "--user", "is-active", "pipewire.service")),
+    ("pactl info", ("systemctl", "--user", "is-active", "pipewire-pulse.service", "pulseaudio.service")),
+]
+
+
+@pytest.mark.parametrize("command, ask", SOUND)
+@pytest.mark.parametrize("answer", [Ran(3, "inactive\n"), Ran(3, "failed\n"), Ran(None, "", "not installed")])
+def test_looking_at_the_sound_does_not_start_it(command, ask, answer):
+    # measured on Debian 13: `wpctl status` starts a stopped sound service through its socket
+    words = tuple(command.split())
+    shell = FakeShell(commands={ask: answer, words: ok("Audio\n")})
+    assert command_blocks(shell, [(command, words)]) == (
+        f"$ {command}\nnot run: the sound service is not running for this user, and this command would start it"
+    )
+    assert shell.ran == [ask]
+
+
+@pytest.mark.parametrize("command, ask", SOUND)
+def test_a_running_sound_service_is_looked_at(command, ask):
+    words = tuple(command.split())
+    shell = FakeShell(commands={ask: ok("active\n"), words: ok("Audio\n")})
+    assert command_blocks(shell, [(command, words)]) == f"$ {command}\nexit 0\nAudio"
+
+
+def test_the_question_about_the_sound_service_is_read_only():
+    for _, ask in SOUND:
+        assert classify(" ".join(ask), NO_LINKS).argv == ask
 
 
 def test_command_output_is_shortened_by_its_kind():

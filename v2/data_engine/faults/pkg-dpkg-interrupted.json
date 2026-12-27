@@ -6,6 +6,7 @@
   ],
   "vm": "base",
   "packages": ["dpkg"],
+  "restart": [],
   "setup": [
     "mkdir -p /var/tmp/{{pkg}}-1/DEBIAN /var/tmp/{{pkg}}-1/usr/bin /var/tmp/{{pkg}}-2/DEBIAN /var/tmp/{{pkg}}-2/usr/bin",
     "printf 'Package: {{pkg}}\\nVersion: {{version}}\\nArchitecture: all\\nMaintainer: Local <root@localhost>\\nDescription: the {{pkg}} command\\n' > /var/tmp/{{pkg}}-1/DEBIAN/control",
