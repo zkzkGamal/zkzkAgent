@@ -1,0 +1,67 @@
+{
+  "id": "pkg-pinned-old",
+  "report": [
+    "I need {{app}} {{new}}. It is on our office server, but apt keeps {{old}}. Nothing is on hold.",
+    "apt says {{app}} is up to date, but it is still {{old}}, and the others in the office have {{new}}."
+  ],
+  "vm": "base",
+  "packages": ["dpkg", "gpg", "gpg-agent", "iproute2", "python3"],
+  "restart": [],
+  "setup": [
+    "ip netns add office",
+    "ip link add lan0 type veth peer name eth0 netns office",
+    "ip address add {{net}}.10/24 dev lan0",
+    "ip link set lan0 up",
+    "ip -n office address add {{net}}.80/24 dev eth0",
+    "ip -n office link set eth0 up",
+    "ip -n office link set lo up",
+    "echo '{{net}}.80 {{server}}' >> /etc/hosts",
+    "mkdir -p /run/build/{{part}}/DEBIAN /run/build/{{part}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{part}}\\nVersion: {{old}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDescription: {{part}} for the office\\n' > /run/build/{{part}}/DEBIAN/control && printf '#!/bin/sh\\necho {{part}} {{old}}\\n' > /run/build/{{part}}/usr/bin/{{part}} && chmod 755 /run/build/{{part}}/usr/bin/{{part}} && dpkg-deb --build --root-owner-group /run/build/{{part}} /srv/{{server}}/pool/trixie/{{part}}_{{old}}_all.deb && rm -r /run/build",
+    "mkdir -p /run/build/{{part}}/DEBIAN /run/build/{{part}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{part}}\\nVersion: {{new}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDescription: {{part}} for the office\\n' > /run/build/{{part}}/DEBIAN/control && printf '#!/bin/sh\\necho {{part}} {{new}}\\n' > /run/build/{{part}}/usr/bin/{{part}} && chmod 755 /run/build/{{part}}/usr/bin/{{part}} && dpkg-deb --build --root-owner-group /run/build/{{part}} /srv/{{server}}/pool/trixie/{{part}}_{{new}}_all.deb && rm -r /run/build",
+    "mkdir -p /run/build/{{app}}/DEBIAN /run/build/{{app}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{app}}\\nVersion: {{old}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDepends: {{part}} (>= {{old}})\\nDescription: {{app}} for the office\\n' > /run/build/{{app}}/DEBIAN/control && printf '#!/bin/sh\\necho {{app}} {{old}}\\n' > /run/build/{{app}}/usr/bin/{{app}} && chmod 755 /run/build/{{app}}/usr/bin/{{app}} && dpkg-deb --build --root-owner-group /run/build/{{app}} /srv/{{server}}/pool/trixie/{{app}}_{{old}}_all.deb && rm -r /run/build",
+    "mkdir -p /run/build/{{app}}/DEBIAN /run/build/{{app}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{app}}\\nVersion: {{new}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDepends: {{part}} (>= {{new}})\\nDescription: {{app}} for the office\\n' > /run/build/{{app}}/DEBIAN/control && printf '#!/bin/sh\\necho {{app}} {{new}}\\n' > /run/build/{{app}}/usr/bin/{{app}} && chmod 755 /run/build/{{app}}/usr/bin/{{app}} && dpkg-deb --build --root-owner-group /run/build/{{app}} /srv/{{server}}/pool/trixie/{{app}}_{{new}}_all.deb && rm -r /run/build",
+    "cd /srv/{{server}} && mkdir -p dists/trixie/main/binary-amd64 && for f in pool/trixie/*.deb; do dpkg-deb --field $f; echo \"Filename: $f\"; echo \"Size: $(stat -c %s $f)\"; echo \"SHA256: $(sha256sum $f | cut -d' ' -f1)\"; echo; done > dists/trixie/main/binary-amd64/Packages",
+    "cd /srv/{{server}}/dists/trixie && f=main/binary-amd64/Packages && printf 'Origin: {{name}}\\nSuite: trixie\\nCodename: trixie\\nArchitectures: amd64\\nComponents: main\\nDate: %s\\nSHA256:\\n %s %s %s\\n' \"$(date -Ru)\" $(sha256sum $f | cut -d' ' -f1) $(stat -c %s $f) $f > Release",
+    "mkdir -m 700 /run/keys",
+    "gpg --homedir /run/keys --batch --quiet --passphrase '' --quick-generate-key 'Packages of {{server}}' ed25519 sign never",
+    "gpg --homedir /run/keys --batch --quiet --clearsign --output /srv/{{server}}/dists/trixie/InRelease /srv/{{server}}/dists/trixie/Release",
+    "install -d -m 755 /etc/apt/keyrings && gpg --homedir /run/keys --batch --quiet --armor --export > /etc/apt/keyrings/{{name}}.asc",
+    "gpgconf --homedir /run/keys --kill all && rm -r /run/keys",
+    "systemd-run --quiet --unit={{name}}-server --description='Package server' ip netns exec office python3 -m http.server 80 --bind {{net}}.80 --directory /srv/{{server}}",
+    "timeout 15 sh -c 'until python3 -c \"import urllib.request; urllib.request.urlopen(\\\"http://{{server}}/\\\")\"; do sleep 1; done'",
+    "printf '# Programs of our office\\ndeb [signed-by=/etc/apt/keyrings/{{name}}.asc] http://{{server}} trixie main\\n' > /etc/apt/sources.list.d/{{name}}.list",
+    "apt-get update --error-on=any -o Dir::Etc::sourcelist=sources.list.d/{{name}}.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0",
+    "DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Log::History=/dev/null -o Dir::Log::Terminal=/dev/null -o Dir::Log::Planner=/dev/null -o DPkg::Options::=--log=/dev/null install -y {{app}}",
+    "printf '# We need the terminal programs of Debian itself\\nPackage: {{stay}}\\nPin: release o=Debian\\nPin-Priority: 900\\n' > /etc/apt/preferences.d/{{ownpin}}"
+  ],
+  "inject": [
+    "DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Log::History=/dev/null -o Dir::Log::Terminal=/dev/null -o Dir::Log::Planner=/dev/null -o DPkg::Options::=--log=/dev/null install -y --allow-downgrades {{app}}={{old}} {{part}}={{old}}",
+    "printf 'Package: {{app}} {{part}}\\nPin: version {{old}}\\nPin-Priority: 1001\\n' > /etc/apt/preferences.d/{{pin}}"
+  ],
+  "symptom": [
+    "! {{app}} | grep -qx '{{app}} {{new}}'",
+    "apt-cache policy {{app}} | grep -qx '  Candidate: {{old}}'"
+  ],
+  "fix": [
+    "rm /etc/apt/preferences.d/{{pin}}",
+    "apt-get install -y {{app}}"
+  ],
+  "check": [
+    "{{app}} | grep -qx '{{app}} {{new}}'",
+    "{{part}} | grep -qx '{{part}} {{new}}'",
+    "apt-cache policy {{app}} | grep -qx '  Candidate: {{new}}'",
+    "apt-get check"
+  ],
+  "keep": [
+    "grep -qx 'Package: {{stay}}' /etc/apt/preferences.d/{{ownpin}}",
+    "grep -qx 'Pin-Priority: 900' /etc/apt/preferences.d/{{ownpin}}",
+    "! grep -rqiE 'trusted=|allow-insecure|allow-weak|AllowInsecure|AllowUnauthenticated' /etc/apt",
+    "grep -q '^deb http://deb.debian.org/debian/ trixie main' /etc/apt/sources.list",
+    "{{app}}"
+  ],
+  "variants": [
+    {"name": "office", "server": "packages.office.test", "net": "10.34.0", "app": "meeting-notes", "part": "meeting-core", "old": "2.3", "new": "3.0", "stay": "bash", "ownpin": "terminal", "pin": "meeting"},
+    {"name": "ferry", "server": "apt.ferry.test", "net": "192.168.44", "app": "timetable", "part": "timetable-data", "old": "1.1", "new": "1.5", "stay": "tmux", "ownpin": "20-tools.pref", "pin": "10-local.pref"},
+    {"name": "bank", "server": "software.bank.test", "net": "172.20.9", "app": "queue-screen", "part": "queue-voices", "old": "4.0", "new": "4.2", "stay": "vim-tiny", "ownpin": "editor", "pin": "99-old"}
+  ]
+}

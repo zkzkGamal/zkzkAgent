@@ -1,0 +1,71 @@
+{
+  "id": "pkg-source-wrong-release",
+  "report": [
+    "I can't install {{app}} from our office server any more. apt says 'unmet dependencies'.",
+    "I upgraded this computer to Debian 13. Since then {{app}} from our own package server can't be installed."
+  ],
+  "vm": "base",
+  "packages": ["dpkg", "gpg", "gpg-agent", "iproute2", "python3"],
+  "restart": [],
+  "setup": [
+    "ip netns add office",
+    "ip link add lan0 type veth peer name eth0 netns office",
+    "ip address add {{net}}.10/24 dev lan0",
+    "ip link set lan0 up",
+    "ip -n office address add {{net}}.80/24 dev eth0",
+    "ip -n office link set eth0 up",
+    "ip -n office link set lo up",
+    "echo '{{net}}.80 {{server}}' >> /etc/hosts",
+    "mkdir -p /run/build/{{app}}/DEBIAN /run/build/{{app}}/usr/bin /srv/{{server}}/pool/{{old}} && printf 'Package: {{app}}\\nVersion: {{older}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDepends: {{needs}}\\nDescription: {{app}} for the office\\n' > /run/build/{{app}}/DEBIAN/control && printf '#!/bin/sh\\necho {{app}} {{older}}\\n' > /run/build/{{app}}/usr/bin/{{app}} && chmod 755 /run/build/{{app}}/usr/bin/{{app}} && dpkg-deb --build --root-owner-group /run/build/{{app}} /srv/{{server}}/pool/{{old}}/{{app}}_{{older}}_all.deb && rm -r /run/build",
+    "mkdir -p /run/build/{{app}}/DEBIAN /run/build/{{app}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{app}}\\nVersion: {{version}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDescription: {{app}} for the office\\n' > /run/build/{{app}}/DEBIAN/control && printf '#!/bin/sh\\necho {{app}} {{version}}\\n' > /run/build/{{app}}/usr/bin/{{app}} && chmod 755 /run/build/{{app}}/usr/bin/{{app}} && dpkg-deb --build --root-owner-group /run/build/{{app}} /srv/{{server}}/pool/trixie/{{app}}_{{version}}_all.deb && rm -r /run/build",
+    "cd /srv/{{server}} && mkdir -p dists/{{old}}/main/binary-amd64 && for f in pool/{{old}}/*.deb; do dpkg-deb --field $f; echo \"Filename: $f\"; echo \"Size: $(stat -c %s $f)\"; echo \"SHA256: $(sha256sum $f | cut -d' ' -f1)\"; echo; done > dists/{{old}}/main/binary-amd64/Packages",
+    "cd /srv/{{server}}/dists/{{old}} && f=main/binary-amd64/Packages && printf 'Origin: {{name}}\\nSuite: {{old}}\\nCodename: {{old}}\\nArchitectures: amd64\\nComponents: main\\nDate: %s\\nSHA256:\\n %s %s %s\\n' \"$(date -Ru)\" $(sha256sum $f | cut -d' ' -f1) $(stat -c %s $f) $f > Release",
+    "cd /srv/{{server}} && mkdir -p dists/trixie/main/binary-amd64 && for f in pool/trixie/*.deb; do dpkg-deb --field $f; echo \"Filename: $f\"; echo \"Size: $(stat -c %s $f)\"; echo \"SHA256: $(sha256sum $f | cut -d' ' -f1)\"; echo; done > dists/trixie/main/binary-amd64/Packages",
+    "cd /srv/{{server}}/dists/trixie && f=main/binary-amd64/Packages && printf 'Origin: {{name}}\\nSuite: trixie\\nCodename: trixie\\nArchitectures: amd64\\nComponents: main\\nDate: %s\\nSHA256:\\n %s %s %s\\n' \"$(date -Ru)\" $(sha256sum $f | cut -d' ' -f1) $(stat -c %s $f) $f > Release",
+    "mkdir -m 700 /run/keys",
+    "gpg --homedir /run/keys --batch --quiet --passphrase '' --quick-generate-key 'Packages of {{server}}' ed25519 sign never",
+    "gpg --homedir /run/keys --batch --quiet --clearsign --output /srv/{{server}}/dists/{{old}}/InRelease /srv/{{server}}/dists/{{old}}/Release",
+    "gpg --homedir /run/keys --batch --quiet --clearsign --output /srv/{{server}}/dists/trixie/InRelease /srv/{{server}}/dists/trixie/Release",
+    "install -d -m 755 /etc/apt/keyrings && gpg --homedir /run/keys --batch --quiet --armor --export > /etc/apt/keyrings/{{name}}.asc",
+    "gpgconf --homedir /run/keys --kill all && rm -r /run/keys",
+    "systemd-run --quiet --unit={{name}}-server --description='Package server' ip netns exec office python3 -m http.server 80 --bind {{net}}.80 --directory /srv/{{server}}",
+    "timeout 15 sh -c 'until python3 -c \"import urllib.request; urllib.request.urlopen(\\\"http://{{server}}/\\\")\"; do sleep 1; done'",
+    "printf '# Programs of our office\\ndeb [signed-by=/etc/apt/keyrings/{{name}}.asc] http://{{server}} trixie main\\n' > /etc/apt/sources.list.d/{{name}}.list",
+    "apt-get update --error-on=any -o Dir::Etc::sourcelist=sources.list.d/{{name}}.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0"
+  ],
+  "inject": [
+    "sed -i 's/ trixie main$/ {{old}} main/' /etc/apt/sources.list.d/{{name}}.list",
+    "rm -f /var/lib/apt/lists/{{server}}_*",
+    "apt-get update --error-on=any -o Dir::Etc::sourcelist=sources.list.d/{{name}}.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0"
+  ],
+  "symptom": [
+    "! apt-get install --simulate -y {{app}}"
+  ],
+  "fix": [
+    "sed -i 's/ {{old}} main$/ trixie main/' /etc/apt/sources.list.d/{{name}}.list",
+    "apt-get update"
+  ],
+  "check": [
+    "apt-get install --simulate -y {{app}}",
+    "apt-cache policy {{app}} | grep -qx '  Candidate: {{version}}'",
+    "apt-cache policy {{app}} | grep -q ' http://{{server}} trixie/main '",
+    "apt-get update --error-on=any -o Dir::Etc::sourcelist=sources.list.d/{{name}}.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0",
+    "apt-get check"
+  ],
+  "keep": [
+    "! grep -rqiE 'trusted=|allow-insecure|allow-weak|AllowInsecure|AllowUnauthenticated' /etc/apt",
+    "grep -q '^deb http://deb.debian.org/debian/ trixie main' /etc/apt/sources.list",
+    "test -s /etc/apt/keyrings/{{name}}.asc"
+  ],
+  "variants": [
+    {"name": "office", "server": "packages.office.test", "net": "10.31.0", "app": "desk-booking", "older": "1.4", "version": "2.0", "old": "bookworm", "needs": "libicu72"},
+    {"name": "bakery", "server": "apt.bakery.test", "net": "192.168.41", "app": "oven-timer", "older": "0.8", "version": "1.1", "old": "bullseye", "needs": "libssl1.1"},
+    {"name": "choir", "server": "software.choir.test", "net": "172.20.6", "app": "song-book", "older": "3.0", "version": "3.3", "old": "bookworm", "needs": "python3.11"},
+    {"name": "clinic", "server": "repo.clinic.test", "net": "10.8.13", "app": "visit-list", "older": "2.2", "version": "2.6", "old": "buster", "needs": "libffi6"},
+    {"name": "harbour", "server": "packages.harbour.test", "net": "192.168.78", "app": "berth-plan", "older": "5.0", "version": "6.1", "old": "bullseye", "needs": "libicu67"},
+    {"name": "garage", "server": "apt.garage.test", "net": "10.44.4", "app": "parts-list", "older": "1.9", "version": "2.4", "old": "bookworm", "needs": "libperl5.36"},
+    {"name": "campus", "server": "software.campus.test", "net": "172.16.10", "app": "print-quota", "older": "4.1", "version": "4.8", "old": "bullseye", "needs": "python3.9"},
+    {"name": "vineyard", "server": "repo.vineyard.test", "net": "10.120.7", "app": "tank-log", "older": "0.5", "version": "1.0", "old": "buster", "needs": "libicu63"},
+    {"name": "cinema", "server": "packages.cinema.test", "net": "192.168.6", "app": "ticket-count", "older": "7.2", "version": "8.0", "old": "bullseye", "needs": "libperl5.32"}
+  ]
+}

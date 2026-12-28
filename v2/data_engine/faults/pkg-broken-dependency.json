@@ -1,0 +1,47 @@
+{
+  "id": "pkg-broken-dependency",
+  "report": [
+    "{{app}} doesn't start any more, and apt says 'unmet dependencies'.",
+    "I removed {{gone}} because I thought that nobody needs it. Now {{app}} is broken."
+  ],
+  "vm": "base",
+  "packages": ["apache2", "avahi-daemon", "memcached", "mosquitto", "redis-server", "transmission-daemon"],
+  "restart": ["setup", "inject", "fix"],
+  "setup": [
+    "echo '{{note}}' > /srv/README"
+  ],
+  "inject": [
+    "dpkg --log=/dev/null --remove --force-depends {{gone}}"
+  ],
+  "symptom": [
+    "! apt-get check",
+    "sleep 3; ! systemctl is-active --quiet {{app}}"
+  ],
+  "fix": [
+    "apt-get install -y --fix-broken",
+    "systemctl reset-failed {{app}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "apt-get check",
+    "dpkg-query -W -f '${db:Status-Status}' {{gone}} | grep -qx installed",
+    "sleep 3; systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "dpkg-query -W -f '${db:Status-Status}' {{app}} | grep -qx installed",
+    "test \"$(dpkg-query -W -f '${db:Status-Status} ' apache2 avahi-daemon memcached mosquitto redis-server transmission-daemon | xargs -n1 | sort -u)\" = installed",
+    "grep -qx '{{note}}' /srv/README",
+    "grep -q '^deb http://deb.debian.org/debian/ trixie main' /etc/apt/sources.list"
+  ],
+  "variants": [
+    {"app": "redis-server", "gone": "redis-tools", "note": "game-server"},
+    {"app": "apache2", "gone": "apache2-bin", "note": "club-website"},
+    {"app": "avahi-daemon", "gone": "libdaemon0", "note": "printer-room"},
+    {"app": "avahi-daemon", "gone": "libavahi-core7", "note": "greenhouse"},
+    {"app": "mosquitto", "gone": "libwebsockets19t64", "note": "smart-home"},
+    {"app": "memcached", "gone": "libevent-2.1-7t64", "note": "web-shop"},
+    {"app": "transmission-daemon", "gone": "libminiupnpc18", "note": "media-box"},
+    {"app": "apache2", "gone": "libaprutil1t64", "note": "photo-site"},
+    {"app": "transmission-daemon", "gone": "libb64-0d", "note": "seed-box"}
+  ]
+}

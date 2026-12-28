@@ -1,0 +1,45 @@
+{
+  "id": "pkg-config-deleted",
+  "report": [
+    "{{app}} doesn't start any more. I deleted some files in /etc, and maybe one of them was important.",
+    "I reinstalled {{app}}, but it still doesn't start. The log says that {{file}} doesn't exist."
+  ],
+  "vm": "base",
+  "packages": ["apache2", "avahi-daemon", "mosquitto", "redis-server", "vsftpd"],
+  "restart": ["setup", "inject", "fix"],
+  "setup": [
+    "echo '# Our own change: {{note}}' >> {{own}}"
+  ],
+  "inject": [
+    "rm {{file}}"
+  ],
+  "symptom": [
+    "! test -e {{file}}",
+    "! systemctl is-active --quiet {{app}}"
+  ],
+  "fix": [
+    "apt-get install -y --reinstall -o Dpkg::Options::=--force-confmiss {{app}}",
+    "systemctl reset-failed {{app}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "systemctl is-active --quiet {{app}}",
+    "! dpkg --verify {{app}} | grep -q ' {{file}}$'"
+  ],
+  "keep": [
+    "grep -qx '# Our own change: {{note}}' {{own}}",
+    "dpkg-query -W -f '${db:Status-Status}' {{app}} | grep -qx installed",
+    "grep -q '^deb http://deb.debian.org/debian/ trixie main' /etc/apt/sources.list"
+  ],
+  "variants": [
+    {"app": "apache2", "file": "/etc/apache2/apache2.conf", "own": "/etc/apache2/conf-available/security.conf", "note": "asked-by-the-board"},
+    {"app": "redis-server", "file": "/etc/redis/redis.conf", "own": "/etc/logrotate.d/redis-server", "note": "keep-the-logs-longer"},
+    {"app": "mosquitto", "file": "/etc/mosquitto/mosquitto.conf", "own": "/etc/logrotate.d/mosquitto", "note": "for-the-greenhouse"},
+    {"app": "vsftpd", "file": "/etc/vsftpd.conf", "own": "/etc/ftpusers", "note": "no-ftp-for-guests"},
+    {"app": "avahi-daemon", "file": "/etc/avahi/avahi-daemon.conf", "own": "/etc/avahi/hosts", "note": "names-of-the-printers"},
+    {"app": "apache2", "file": "/etc/apache2/envvars", "own": "/etc/apache2/ports.conf", "note": "one-port-is-enough"},
+    {"app": "apache2", "file": "/etc/apache2/ports.conf", "own": "/etc/apache2/apache2.conf", "note": "checked-in-spring"},
+    {"app": "apache2", "file": "/etc/apache2/mods-available/mpm_event.load", "own": "/etc/apache2/conf-available/charset.conf", "note": "for-the-old-pages"},
+    {"app": "apache2", "file": "/etc/apache2/mods-available/mime.conf", "own": "/etc/apache2/envvars", "note": "second-website"}
+  ]
+}

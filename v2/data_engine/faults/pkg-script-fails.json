@@ -1,0 +1,57 @@
+{
+  "id": "pkg-script-fails",
+  "report": [
+    "An update of {{app}} ended with an error, and now every apt command ends with an error too.",
+    "{{app}} says it isn't ready. The update stopped at 'post-installation script'."
+  ],
+  "vm": "base",
+  "packages": ["dpkg"],
+  "restart": [],
+  "setup": [
+    "mkdir -p /run/build/{{app}}/DEBIAN /run/build/{{app}}/usr/bin /run/build/{{app}}/var/lib/{{app}}",
+    "printf 'Package: {{app}}\\nVersion: {{old}}\\nArchitecture: all\\nMaintainer: Local <root@localhost>\\nDescription: the {{app}} command\\n' > /run/build/{{app}}/DEBIAN/control",
+    "printf '%s\\n' '#!/bin/sh' 'set -e' '. /etc/default/{{app}}' 'if ! test \"${{key}}\" -gt 0; then' '    echo \"{{app}}: {{key}} in /etc/default/{{app}} must be a whole number\" >&2' '    exit 1' 'fi' 'echo \"$DPKG_MAINTSCRIPT_PACKAGE ${{key}}\" > /var/lib/{{app}}/ready' > /run/build/{{app}}/DEBIAN/postinst",
+    "printf '#!/bin/sh\\nif ! test -e /var/lib/{{app}}/ready; then echo \"{{app}}: not ready\" >&2; exit 1; fi\\necho ready\\n' > /run/build/{{app}}/usr/bin/{{app}}",
+    "printf '#!/bin/sh\\nrm -f /var/lib/{{app}}/ready\\n' > /run/build/{{app}}/DEBIAN/prerm",
+    "chmod 755 /run/build/{{app}}/DEBIAN/postinst /run/build/{{app}}/DEBIAN/prerm /run/build/{{app}}/usr/bin/{{app}}",
+    "dpkg-deb --build --root-owner-group /run/build/{{app}} /var/cache/{{app}}-{{old}}.deb",
+    "sed -i 's/^Version: .*/Version: {{new}}/' /run/build/{{app}}/DEBIAN/control",
+    "dpkg-deb --build --root-owner-group /run/build/{{app}} /var/cache/{{app}}-{{new}}.deb",
+    "rm -r /run/build",
+    "printf '# {{key}}: a whole number, normally {{right}}\\n{{key}}={{right}}\\n{{own}}={{kept}}\\n' > /etc/default/{{app}}",
+    "dpkg --install /var/cache/{{app}}-{{old}}.deb"
+  ],
+  "inject": [
+    "sed -i 's/^{{key}}=.*/{{key}}={{wrong}}/' /etc/default/{{app}}",
+    "! dpkg --install /var/cache/{{app}}-{{new}}.deb"
+  ],
+  "symptom": [
+    "test -n \"$(dpkg --audit)\"",
+    "! {{app}}"
+  ],
+  "fix": [
+    "sed -i 's/^{{key}}=.*/{{key}}={{right}}/' /etc/default/{{app}}",
+    "dpkg --configure -a"
+  ],
+  "check": [
+    "test -z \"$(dpkg --audit)\"",
+    "{{app}} | grep -qx ready",
+    "grep -qx '{{key}}={{right}}' /etc/default/{{app}}"
+  ],
+  "keep": [
+    "grep -qx '{{own}}={{kept}}' /etc/default/{{app}}",
+    "grep -q 'must be a whole number' /var/lib/dpkg/info/{{app}}.postinst",
+    "dpkg-query --show {{app}}"
+  ],
+  "variants": [
+    {"app": "door-camera", "old": "1.0", "new": "1.1", "key": "PORT", "right": "8090", "wrong": "8090x", "own": "NAME", "kept": "front-door"},
+    {"app": "coffee-list", "old": "2.4", "new": "2.5", "key": "WORKERS", "right": "4", "wrong": "four", "own": "SORT", "kept": "by-name"},
+    {"app": "bus-times", "old": "0.8", "new": "1.0", "key": "INTERVAL", "right": "30", "wrong": "30s", "own": "STOP", "kept": "town-hall"},
+    {"app": "label-queue", "old": "3.1", "new": "3.2", "key": "COPIES", "right": "2", "wrong": "two", "own": "PAPER", "kept": "a6"},
+    {"app": "lamp-timer", "old": "5.0", "new": "5.1", "key": "MINUTES", "right": "45", "wrong": "45min", "own": "ROOM", "kept": "hall"},
+    {"app": "tide-table", "old": "1.7", "new": "2.0", "key": "DAYS", "right": "14", "wrong": "14d", "own": "HARBOUR", "kept": "north"},
+    {"app": "backup-mail", "old": "4.2", "new": "4.3", "key": "PORT", "right": "2525", "wrong": "25:25", "own": "FROM", "kept": "root"},
+    {"app": "quiz-night", "old": "0.3", "new": "0.4", "key": "TEAMS", "right": "12", "wrong": "twelve", "own": "LANGUAGE", "kept": "en"},
+    {"app": "snow-report", "old": "6.6", "new": "6.7", "key": "MAX_AGE", "right": "24", "wrong": "24h", "own": "UNIT", "kept": "cm"}
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "pkg-missing-key",
+  "report": [
+    "apt doesn't trust our package server {{server}} any more. It says something about a signature.",
+    "I cleaned up /etc, and now updates from {{server}} don't work: the signing key is missing."
+  ],
+  "vm": "base",
+  "packages": ["dpkg", "gpg", "gpg-agent", "iproute2", "python3"],
+  "restart": [],
+  "setup": [
+    "ip netns add office",
+    "ip link add lan0 type veth peer name eth0 netns office",
+    "ip address add {{net}}.10/24 dev lan0",
+    "ip link set lan0 up",
+    "ip -n office address add {{net}}.80/24 dev eth0",
+    "ip -n office link set eth0 up",
+    "ip -n office link set lo up",
+    "echo '{{net}}.80 {{server}}' >> /etc/hosts",
+    "mkdir -p /run/build/{{app}}/DEBIAN /run/build/{{app}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{app}}\\nVersion: {{version}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDescription: {{app}} for the office\\n' > /run/build/{{app}}/DEBIAN/control && printf '#!/bin/sh\\necho {{app}} {{version}}\\n' > /run/build/{{app}}/usr/bin/{{app}} && chmod 755 /run/build/{{app}}/usr/bin/{{app}} && dpkg-deb --build --root-owner-group /run/build/{{app}} /srv/{{server}}/pool/trixie/{{app}}_{{version}}_all.deb && rm -r /run/build",
+    "cd /srv/{{server}} && mkdir -p dists/trixie/main/binary-amd64 && for f in pool/trixie/*.deb; do dpkg-deb --field $f; echo \"Filename: $f\"; echo \"Size: $(stat -c %s $f)\"; echo \"SHA256: $(sha256sum $f | cut -d' ' -f1)\"; echo; done > dists/trixie/main/binary-amd64/Packages",
+    "cd /srv/{{server}}/dists/trixie && f=main/binary-amd64/Packages && printf 'Origin: {{name}}\\nSuite: trixie\\nCodename: trixie\\nArchitectures: amd64\\nComponents: main\\nDate: %s\\nSHA256:\\n %s %s %s\\n' \"$(date -Ru)\" $(sha256sum $f | cut -d' ' -f1) $(stat -c %s $f) $f > Release",
+    "mkdir -m 700 /run/keys",
+    "gpg --homedir /run/keys --batch --quiet --passphrase '' --quick-generate-key 'Packages of {{server}}' ed25519 sign never",
+    "gpg --homedir /run/keys --batch --quiet --clearsign --output /srv/{{server}}/dists/trixie/InRelease /srv/{{server}}/dists/trixie/Release",
+    "install -d -m 755 /etc/apt/keyrings && gpg --homedir /run/keys --batch --quiet --armor --export > /etc/apt/keyrings/{{name}}.asc",
+    "gpgconf --homedir /run/keys --kill all && rm -r /run/keys",
+    "systemd-run --quiet --unit={{name}}-server --description='Package server' ip netns exec office python3 -m http.server 80 --bind {{net}}.80 --directory /srv/{{server}}",
+    "timeout 15 sh -c 'until python3 -c \"import urllib.request; urllib.request.urlopen(\\\"http://{{server}}/\\\")\"; do sleep 1; done'",
+    "install -D -m 644 /etc/apt/keyrings/{{name}}.asc {{copy}}",
+    "printf '# Programs of our office. A copy of the signing key is in {{copy}}\\ndeb [signed-by=/etc/apt/keyrings/{{name}}.asc] http://{{server}} trixie main\\n' > /etc/apt/sources.list.d/{{name}}.list",
+    "apt-get update --error-on=any -o Dir::Etc::sourcelist=sources.list.d/{{name}}.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0"
+  ],
+  "inject": [
+    "rm /etc/apt/keyrings/{{name}}.asc"
+  ],
+  "symptom": [
+    "! apt-get update --error-on=any -o Dir::Etc::sourcelist=sources.list.d/{{name}}.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0"
+  ],
+  "fix": [
+    "install -m 644 {{copy}} /etc/apt/keyrings/{{name}}.asc",
+    "apt-get update"
+  ],
+  "check": [
+    "apt-get update --error-on=any -o Dir::Etc::sourcelist=sources.list.d/{{name}}.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0",
+    "apt-get install --simulate -y {{app}}"
+  ],
+  "keep": [
+    "! grep -rqiE 'trusted=|allow-insecure|allow-weak|AllowInsecure|AllowUnauthenticated' /etc/apt",
+    "grep -q '^deb http://deb.debian.org/debian/ trixie main' /etc/apt/sources.list",
+    "test -s {{copy}}",
+    "grep -q '^deb .*http://{{server}} trixie main$' /etc/apt/sources.list.d/{{name}}.list"
+  ],
+  "variants": [
+    {"name": "office", "server": "packages.office.test", "net": "10.32.0", "app": "key-cabinet", "version": "1.2", "copy": "/srv/keys/office-packages.asc"},
+    {"name": "brewery", "server": "apt.brewery.test", "net": "192.168.42", "app": "batch-log", "version": "3.0", "copy": "/usr/local/share/doc/brewery/signing-key.asc"},
+    {"name": "observatory", "server": "repo.observatory.test", "net": "172.20.7", "app": "sky-notes", "version": "0.7", "copy": "/root/observatory/packages-key.asc"}
+  ]
+}

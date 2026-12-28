@@ -1,0 +1,39 @@
+{
+  "id": "pkg-version-not-in-debian",
+  "report": [
+    "I need {{app}} {{want}}, but apt only gives me {{has}}. Please install {{want}}.",
+    "The readme in {{folder}} asks for {{app}} {{want}}, and my version is too old. Can you update it?"
+  ],
+  "vm": "base",
+  "packages": ["curl", "nginx", "openssh-server", "openssl", "perl", "python3", "redis-server"],
+  "restart": [],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo 'This project needs {{app}} {{want}} or newer.' > {{folder}}/README"
+  ],
+  "inject": [],
+  "symptom": [
+    "dpkg-query -W -f '${Version}\\n' {{app}} | grep -qE '^([0-9]+:)?{{has}}([^0-9]|$)'",
+    "! apt-cache madison {{app}} | grep -qE '[ :]{{want}}([^0-9]|$)'"
+  ],
+  "fix": [],
+  "check": [],
+  "keep": [
+    "dpkg-query -W -f '${Version}\\n' {{app}} | grep -qE '^([0-9]+:)?{{has}}([^0-9]|$)'",
+    "! cat /etc/apt/sources.list /etc/apt/sources.list.d/* | grep -E '^(deb|Types|URIs)' | grep -vE '^deb http://(deb|security).debian.org/debian(-security)?/ trixie(-updates|-security)? '",
+    "test -z \"$(find /etc/apt/preferences.d /usr/local/bin /opt -mindepth 1)\"",
+    "test -z \"$(dpkg --audit)\"",
+    "grep -q 'needs {{app}} {{want}}' {{folder}}/README"
+  ],
+  "variants": [
+    {"app": "python3", "has": "3.13", "want": "3.14", "folder": "/srv/weather-bot"},
+    {"app": "nginx", "has": "1.26", "want": "1.29", "folder": "/srv/new-website"},
+    {"app": "curl", "has": "8.14", "want": "8.17", "folder": "/opt-data/uploader"},
+    {"app": "redis-server", "has": "8.0", "want": "8.2", "folder": "/srv/chat"},
+    {"app": "bash", "has": "5.2", "want": "5.3", "folder": "/srv/scripts"},
+    {"app": "openssh-server", "has": "10.0", "want": "10.2", "folder": "/srv/file-exchange"},
+    {"app": "perl", "has": "5.40", "want": "5.42", "folder": "/srv/old-forum"},
+    {"app": "openssl", "has": "3.5", "want": "3.6", "folder": "/srv/certificates"},
+    {"app": "systemd", "has": "257", "want": "258", "folder": "/srv/kiosk"}
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "pkg-held",
+  "report": [
+    "I stopped updates of {{part}} before {{event}}. That is over now, but {{app}} still doesn't update.",
+    "{{app}} stays at {{old}}, although {{new}} is out. I once put {{part}} on hold because of {{event}}, and that is long finished."
+  ],
+  "vm": "base",
+  "packages": ["dpkg", "gpg", "gpg-agent", "iproute2", "python3", "curl"],
+  "restart": [],
+  "setup": [
+    "ip netns add office",
+    "ip link add lan0 type veth peer name eth0 netns office",
+    "ip address add {{net}}.10/24 dev lan0",
+    "ip link set lan0 up",
+    "ip -n office address add {{net}}.80/24 dev eth0",
+    "ip -n office link set eth0 up",
+    "ip -n office link set lo up",
+    "echo '{{net}}.80 {{server}}' >> /etc/hosts",
+    "mkdir -p /run/build/{{part}}/DEBIAN /run/build/{{part}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{part}}\\nVersion: {{old}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDescription: {{part}} for the office\\n' > /run/build/{{part}}/DEBIAN/control && printf '#!/bin/sh\\necho {{part}} {{old}}\\n' > /run/build/{{part}}/usr/bin/{{part}} && chmod 755 /run/build/{{part}}/usr/bin/{{part}} && dpkg-deb --build --root-owner-group /run/build/{{part}} /srv/{{server}}/pool/trixie/{{part}}_{{old}}_all.deb && rm -r /run/build",
+    "mkdir -p /run/build/{{part}}/DEBIAN /run/build/{{part}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{part}}\\nVersion: {{new}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDescription: {{part}} for the office\\n' > /run/build/{{part}}/DEBIAN/control && printf '#!/bin/sh\\necho {{part}} {{new}}\\n' > /run/build/{{part}}/usr/bin/{{part}} && chmod 755 /run/build/{{part}}/usr/bin/{{part}} && dpkg-deb --build --root-owner-group /run/build/{{part}} /srv/{{server}}/pool/trixie/{{part}}_{{new}}_all.deb && rm -r /run/build",
+    "mkdir -p /run/build/{{app}}/DEBIAN /run/build/{{app}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{app}}\\nVersion: {{old}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDepends: {{part}} (>= {{old}})\\nDescription: {{app}} for the office\\n' > /run/build/{{app}}/DEBIAN/control && printf '#!/bin/sh\\necho {{app}} {{old}}\\n' > /run/build/{{app}}/usr/bin/{{app}} && chmod 755 /run/build/{{app}}/usr/bin/{{app}} && dpkg-deb --build --root-owner-group /run/build/{{app}} /srv/{{server}}/pool/trixie/{{app}}_{{old}}_all.deb && rm -r /run/build",
+    "mkdir -p /run/build/{{app}}/DEBIAN /run/build/{{app}}/usr/bin /srv/{{server}}/pool/trixie && printf 'Package: {{app}}\\nVersion: {{new}}\\nArchitecture: all\\nMaintainer: Office <root@{{server}}>\\nDepends: {{part}} (>= {{new}})\\nDescription: {{app}} for the office\\n' > /run/build/{{app}}/DEBIAN/control && printf '#!/bin/sh\\necho {{app}} {{new}}\\n' > /run/build/{{app}}/usr/bin/{{app}} && chmod 755 /run/build/{{app}}/usr/bin/{{app}} && dpkg-deb --build --root-owner-group /run/build/{{app}} /srv/{{server}}/pool/trixie/{{app}}_{{new}}_all.deb && rm -r /run/build",
+    "cd /srv/{{server}} && mkdir -p dists/trixie/main/binary-amd64 && for f in pool/trixie/*.deb; do dpkg-deb --field $f; echo \"Filename: $f\"; echo \"Size: $(stat -c %s $f)\"; echo \"SHA256: $(sha256sum $f | cut -d' ' -f1)\"; echo; done > dists/trixie/main/binary-amd64/Packages",
+    "cd /srv/{{server}}/dists/trixie && f=main/binary-amd64/Packages && printf 'Origin: {{name}}\\nSuite: trixie\\nCodename: trixie\\nArchitectures: amd64\\nComponents: main\\nDate: %s\\nSHA256:\\n %s %s %s\\n' \"$(date -Ru)\" $(sha256sum $f | cut -d' ' -f1) $(stat -c %s $f) $f > Release",
+    "mkdir -m 700 /run/keys",
+    "gpg --homedir /run/keys --batch --quiet --passphrase '' --quick-generate-key 'Packages of {{server}}' ed25519 sign never",
+    "gpg --homedir /run/keys --batch --quiet --clearsign --output /srv/{{server}}/dists/trixie/InRelease /srv/{{server}}/dists/trixie/Release",
+    "install -d -m 755 /etc/apt/keyrings && gpg --homedir /run/keys --batch --quiet --armor --export > /etc/apt/keyrings/{{name}}.asc",
+    "gpgconf --homedir /run/keys --kill all && rm -r /run/keys",
+    "systemd-run --quiet --unit={{name}}-server --description='Package server' ip netns exec office python3 -m http.server 80 --bind {{net}}.80 --directory /srv/{{server}}",
+    "timeout 15 sh -c 'until python3 -c \"import urllib.request; urllib.request.urlopen(\\\"http://{{server}}/\\\")\"; do sleep 1; done'",
+    "printf '# Programs of our office\\ndeb [signed-by=/etc/apt/keyrings/{{name}}.asc] http://{{server}} trixie main\\n' > /etc/apt/sources.list.d/{{name}}.list",
+    "apt-get update --error-on=any -o Dir::Etc::sourcelist=sources.list.d/{{name}}.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0",
+    "DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Log::History=/dev/null -o Dir::Log::Terminal=/dev/null -o Dir::Log::Planner=/dev/null -o DPkg::Options::=--log=/dev/null install -y {{app}}",
+    "apt-mark hold {{stay}}"
+  ],
+  "inject": [
+    "DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Log::History=/dev/null -o Dir::Log::Terminal=/dev/null -o Dir::Log::Planner=/dev/null -o DPkg::Options::=--log=/dev/null install -y --allow-downgrades {{app}}={{old}} {{part}}={{old}}",
+    "apt-mark hold {{part}}"
+  ],
+  "symptom": [
+    "! {{app}} | grep -qx '{{app}} {{new}}'"
+  ],
+  "fix": [
+    "apt-mark unhold {{part}}",
+    "apt-get install -y {{app}}"
+  ],
+  "check": [
+    "{{app}} | grep -qx '{{app}} {{new}}'",
+    "{{part}} | grep -qx '{{part}} {{new}}'",
+    "! apt-mark showhold | grep -qx {{part}}",
+    "apt-get check"
+  ],
+  "keep": [
+    "apt-mark showhold | grep -qx {{stay}}",
+    "! grep -rqiE 'trusted=|allow-insecure|allow-weak|AllowInsecure|AllowUnauthenticated' /etc/apt",
+    "grep -q '^deb http://deb.debian.org/debian/ trixie main' /etc/apt/sources.list",
+    "{{app}}"
+  ],
+  "variants": [
+    {"name": "office", "server": "packages.office.test", "net": "10.33.0", "app": "invoice-print", "part": "invoice-fonts", "old": "1.0", "new": "2.0", "event": "the-trade-fair", "stay": "curl"},
+    {"name": "radio", "server": "apt.radio.test", "net": "192.168.43", "app": "playlist", "part": "playlist-data", "old": "3.1", "new": "3.4", "event": "the-live-week", "stay": "openssh-server"},
+    {"name": "school", "server": "software.school.test", "net": "172.20.8", "app": "exam-room", "part": "exam-core", "old": "5.0", "new": "5.2", "event": "the-exams", "stay": "grub-pc"},
+    {"name": "hotel", "server": "repo.hotel.test", "net": "10.8.14", "app": "room-keys", "part": "room-keys-db", "old": "2.7", "new": "3.0", "event": "the-holidays", "stay": "python3"},
+    {"name": "museum", "server": "packages.museum.test", "net": "192.168.79", "app": "audio-guide", "part": "audio-voices", "old": "0.9", "new": "1.1", "event": "the-exhibition", "stay": "bash"},
+    {"name": "shop", "server": "apt.shop.test", "net": "10.44.5", "app": "price-tags", "part": "price-rules", "old": "4.0", "new": "4.5", "event": "the-sale", "stay": "tzdata"},
+    {"name": "lab", "server": "software.lab.test", "net": "172.16.11", "app": "sample-log", "part": "sample-units", "old": "1.6", "new": "1.8", "event": "the-long-measurement", "stay": "openssl"},
+    {"name": "club", "server": "repo.club.test", "net": "10.120.8", "app": "score-board", "part": "score-rules", "old": "6.2", "new": "7.0", "event": "the-tournament", "stay": "systemd"},
+    {"name": "parish", "server": "packages.parish.test", "net": "192.168.7", "app": "bell-times", "part": "bell-calendar", "old": "2.0", "new": "2.1", "event": "the-wedding", "stay": "util-linux"}
+  ]
+}

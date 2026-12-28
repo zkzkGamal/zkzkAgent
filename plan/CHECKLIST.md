@@ -110,7 +110,8 @@ Build:
   - [x] Web servers: 5 recipes, 1 of them a benchmark type with 3 variants
   - [x] Users, passwords and permissions: 9 recipes, 2 of them benchmark types with 3 variants
   - [x] Startup: 5 recipes, 1 of them a benchmark type with 3 variants
-  - [x] SSH: 3 recipes, 1 of them a benchmark type with 4 variants. Left for the other categories: 3 with 4 and 9 with 3
+  - [x] SSH: 3 recipes, 1 of them a benchmark type with 4 variants
+  - [x] Packages: 9 recipes, 2 of them benchmark types with 3 variants. Left for the other categories: 3 with 4 and 7 with 3
 - [x] Test the read-only rules of the 17 programs that Debian's image doesn't have (140 commands, no usage error, none starts a service): `apache2ctl` `aplay` `crontab` `getfacl` `iw` `lsof` `lsusb` `lvs` `nft` `nginx` `nmcli` `pactl` `pvs` `rfkill` `ufw` `vgs` `wpctl` (Phase 3 Task 10)
 - [x] Check whether `wpctl` and `pactl` start a stopped sound service, as `resolvectl` did with DNS. They do, so they run only while it is running (Phase 3 final review)
 - [x] Check that `linux-ai` doesn't hang when a network disk is gone. The safety check did; now it gives up after 10 seconds (Phase 3 final review)
