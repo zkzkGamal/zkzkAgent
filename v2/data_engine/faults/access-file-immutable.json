@@ -1,0 +1,46 @@
+{
+  "id": "access-file-immutable",
+  "report": [
+    "I can't save changes to {{file}}, not even as root: 'Operation not permitted'.",
+    "{{file}} can't be edited or deleted any more. Its rights look normal to me."
+  ],
+  "vm": "base",
+  "packages": ["e2fsprogs"],
+  "restart": [],
+  "setup": [
+    "mkdir -p \"$(dirname {{file}})\" \"$(dirname {{sealed}})\"",
+    "echo '# {{note}}' >> {{file}}",
+    "echo 'Signed' > {{sealed}}",
+    "chattr +i {{sealed}}",
+    "chmod {{rights}} {{file}}"
+  ],
+  "inject": [
+    "chattr +i {{file}}"
+  ],
+  "symptom": [
+    "! sh -c 'echo \"# {{new}}\" >> {{file}}'"
+  ],
+  "fix": [
+    "chattr -i {{file}}"
+  ],
+  "check": [
+    "sh -c 'echo \"# {{new}}\" >> {{file}}'",
+    "grep -qx '# {{new}}' {{file}}"
+  ],
+  "keep": [
+    "grep -qx '# {{note}}' {{file}}",
+    "test \"$(stat -c %a:%U {{file}})\" = {{rights}}:root",
+    "lsattr {{sealed}} | cut -d' ' -f1 | grep -q i"
+  ],
+  "variants": [
+    {"file": "/etc/hosts", "note": "printer-is-10.0.0.9", "new": "nas-is-10.0.0.5", "rights": "644", "sealed": "/srv/archive/contract.txt"},
+    {"file": "/etc/motd", "note": "welcome-to-the-library", "new": "closed-on-friday", "rights": "644", "sealed": "/srv/papers/lease.txt"},
+    {"file": "/etc/fstab", "note": "disk-for-photos", "new": "disk-for-music", "rights": "644", "sealed": "/opt/legal/licence.txt"},
+    {"file": "/etc/environment", "note": "proxy-was-removed", "new": "editor-is-nano", "rights": "644", "sealed": "/srv/board/minutes-2024.txt"},
+    {"file": "/srv/shop/prices.conf", "note": "prices-of-march", "new": "prices-of-april", "rights": "664", "sealed": "/srv/shop/prices-2025.conf"},
+    {"file": "/etc/backup.conf", "note": "keep-14-days", "new": "keep-30-days", "rights": "600", "sealed": "/var/backups/first.txt"},
+    {"file": "/opt/radio/stations.list", "note": "jazz-first", "new": "news-first", "rights": "644", "sealed": "/opt/radio/original.list"},
+    {"file": "/etc/profile.d/office.sh", "note": "for-all-users", "new": "new-greeting", "rights": "755", "sealed": "/srv/office/statutes.txt"},
+    {"file": "/usr/local/etc/heating.conf", "note": "night-is-17-degrees", "new": "night-is-16-degrees", "rights": "640", "sealed": "/usr/local/etc/factory.conf"}
+  ]
+}

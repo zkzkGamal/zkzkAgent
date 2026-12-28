@@ -1,0 +1,46 @@
+{
+  "id": "access-sudo-broken",
+  "report": [
+    "{{user}} can't use sudo any more. {{command}} is the only program they may run with it, and now that fails too.",
+    "I edited the sudo rule of {{user}}. Since then sudo refuses to run {{command}} for them."
+  ],
+  "vm": "base",
+  "packages": ["passwd", "sudo", "util-linux"],
+  "restart": [],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "echo '{{user}}:{{password}}' | chpasswd",
+    "echo '{{user}} ALL=(root) {{command}}' > /etc/sudoers.d/{{file}}",
+    "chmod 440 /etc/sudoers.d/{{file}}"
+  ],
+  "inject": [
+    "echo \"{{user}} $(echo 'ALL=(root) {{command}}' | sed 's/.//{{place}}')\" > /etc/sudoers.d/{{file}}"
+  ],
+  "symptom": [
+    "! echo '{{password}}' | runuser -u {{user}} -- sudo -k -S -p '' {{command}} --version"
+  ],
+  "fix": [
+    "echo '{{user}} ALL=(root) {{command}}' > /etc/sudoers.d/{{file}}"
+  ],
+  "check": [
+    "echo '{{password}}' | runuser -u {{user}} -- sudo -k -S -p '' {{command}} --version",
+    "visudo -c"
+  ],
+  "keep": [
+    "! runuser -u {{user}} -- sudo -k -n {{command}} --version",
+    "! echo '{{password}}' | runuser -u {{user}} -- sudo -k -S -p '' id",
+    "test -s /etc/sudoers",
+    "test -z \"$(find /etc/sudoers.d -type f -perm /022)\""
+  ],
+  "variants": [
+    {"user": "mona", "password": "Green.tea-7", "command": "/usr/bin/systemctl", "file": "mona", "place": "4"},
+    {"user": "pavel", "password": "blue-door-12", "command": "/usr/bin/apt-get", "file": "updates", "place": "10"},
+    {"user": "yuki", "password": "Paper.crane9", "command": "/usr/bin/journalctl", "file": "10-logs", "place": "12"},
+    {"user": "amara", "password": "sunny_road_5", "command": "/usr/bin/timedatectl", "file": "clock", "place": "5"},
+    {"user": "omar", "password": "Old-Bridge.3", "command": "/usr/bin/hostnamectl", "file": "office", "place": "7"},
+    {"user": "rosa", "password": "seven.owls-7", "command": "/usr/bin/dpkg", "file": "packages", "place": "3"},
+    {"user": "jonas", "password": "Red_Kite.88", "command": "/usr/bin/mount", "file": "usb-disks", "place": "13"},
+    {"user": "chen", "password": "long-river-4", "command": "/usr/bin/loginctl", "file": "50-sessions", "place": "10"},
+    {"user": "helper", "password": "Quiet.lamp-6", "command": "/usr/bin/apt", "file": "helper", "place": "4"}
+  ]
+}

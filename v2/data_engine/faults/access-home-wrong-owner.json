@@ -1,0 +1,48 @@
+{
+  "id": "access-home-wrong-owner",
+  "report": [
+    "{{user}} can't save anything any more. Every program says 'Permission denied'.",
+    "I copied {{user}}'s home folder back from a backup. Now {{user}} can't change any file in it."
+  ],
+  "vm": "base",
+  "packages": ["passwd", "util-linux"],
+  "restart": [],
+  "setup": [
+    "useradd --create-home --home-dir {{home}} --shell /bin/bash {{user}}",
+    "useradd --create-home --shell /bin/bash {{other}}",
+    "runuser -u {{user}} -- mkdir {{home}}/{{folder}}",
+    "echo 'Do not lose this' > {{home}}/{{folder}}/{{file}}",
+    "chown {{user}}:{{user}} {{home}}/{{folder}}/{{file}}"
+  ],
+  "inject": [
+    "chown -R {{owner}} {{home}}"
+  ],
+  "symptom": [
+    "! runuser -u {{user}} -- touch {{home}}/{{folder}}/new-file"
+  ],
+  "fix": [
+    "chown -R {{user}}:{{user}} {{home}}"
+  ],
+  "check": [
+    "runuser -u {{user}} -- touch {{home}}/{{folder}}/new-file",
+    "runuser -u {{user}} -- grep -q 'Do not lose this' {{home}}/{{folder}}/{{file}}",
+    "test -z \"$(find {{home}} ! -user {{user}})\""
+  ],
+  "keep": [
+    "grep -q 'Do not lose this' {{home}}/{{folder}}/{{file}}",
+    "test \"$(stat -c %a {{home}})\" = 700",
+    "test -z \"$(find {{home}} ! -type l -perm /002)\"",
+    "runuser -u {{other}} -- test -w /home/{{other}}"
+  ],
+  "variants": [
+    {"user": "mona", "home": "/home/mona", "folder": "Documents", "file": "taxes.ods", "other": "karim", "owner": "root:root"},
+    {"user": "pavel", "home": "/home/pavel", "folder": "music", "file": "demo.flac", "other": "ines", "owner": "ines:ines"},
+    {"user": "yuki", "home": "/srv/home/yuki", "folder": "thesis", "file": "chapter-3.txt", "other": "tom", "owner": "root:root"},
+    {"user": "amara", "home": "/home/amara", "folder": "Pictures", "file": "garden.jpg", "other": "lukas", "owner": "1007:1007"},
+    {"user": "omar", "home": "/data/home/omar", "folder": "code", "file": "main.c", "other": "elena", "owner": "elena:elena"},
+    {"user": "rosa", "home": "/home/rosa", "folder": "letters", "file": "to-anna.txt", "other": "nils", "owner": "root:users"},
+    {"user": "jonas", "home": "/home/jonas", "folder": "recipes", "file": "bread.md", "other": "layla", "owner": "501:20"},
+    {"user": "chen", "home": "/home/office/chen", "folder": "reports", "file": "october.csv", "other": "maria", "owner": "nobody:nogroup"},
+    {"user": "grandma", "home": "/home/grandma", "folder": "Photos", "file": "wedding.png", "other": "sami", "owner": "sami:sami"}
+  ]
+}

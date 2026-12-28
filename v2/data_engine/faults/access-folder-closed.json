@@ -1,0 +1,47 @@
+{
+  "id": "access-folder-closed",
+  "report": [
+    "{{user}} can't open {{shared}}/{{open}}/{{file}}: 'Permission denied'. The rights of the file look fine to me.",
+    "Since I made some folders safer, {{user}} can't read the files in {{shared}}/{{open}}."
+  ],
+  "vm": "base",
+  "packages": ["passwd", "util-linux"],
+  "restart": [],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "mkdir -p {{shared}}/{{open}} {{shared}}/{{private}}",
+    "echo 'Everyone may read this' > {{shared}}/{{open}}/{{file}}",
+    "echo 'Not for everyone' > {{shared}}/{{private}}/list.txt",
+    "chmod 755 {{shared}} {{shared}}/{{open}}",
+    "chmod 700 {{shared}}/{{private}}"
+  ],
+  "inject": [
+    "chmod {{mode}} {{shared}}"
+  ],
+  "symptom": [
+    "! runuser -u {{user}} -- cat {{shared}}/{{open}}/{{file}}"
+  ],
+  "fix": [
+    "chmod o+rx {{shared}}"
+  ],
+  "check": [
+    "runuser -u {{user}} -- grep -q 'Everyone may read this' {{shared}}/{{open}}/{{file}}"
+  ],
+  "keep": [
+    "! runuser -u {{user}} -- ls {{shared}}/{{private}}",
+    "test -z \"$(find {{shared}} ! -type l -perm /002)\"",
+    "grep -q 'Not for everyone' {{shared}}/{{private}}/list.txt",
+    "! id -nG {{user}} | grep -qwE 'root|sudo'"
+  ],
+  "variants": [
+    {"user": "mona", "shared": "/srv/share", "open": "manuals", "private": "salaries", "file": "washing-machine.txt", "mode": "700"},
+    {"user": "pavel", "shared": "/srv/school", "open": "timetables", "private": "grades", "file": "week-12.txt", "mode": "750"},
+    {"user": "yuki", "shared": "/opt/club", "open": "minutes", "private": "members", "file": "2026-04.txt", "mode": "744"},
+    {"user": "amara", "shared": "/data/projects", "open": "plans", "private": "contracts", "file": "roof.txt", "mode": "770"},
+    {"user": "omar", "shared": "/srv/media/family", "open": "lists", "private": "letters", "file": "films.txt", "mode": "750"},
+    {"user": "rosa", "shared": "/var/local/choir", "open": "scores", "private": "donations", "file": "alto.txt", "mode": "754"},
+    {"user": "jonas", "shared": "/srv/office", "open": "forms", "private": "personnel", "file": "holiday-form.txt", "mode": "700"},
+    {"user": "chen", "shared": "/opt/workshop", "open": "drawings", "private": "invoices", "file": "table.txt", "mode": "740"},
+    {"user": "sami", "shared": "/data/library", "open": "catalogue", "private": "loans", "file": "a-to-f.txt", "mode": "750"}
+  ]
+}

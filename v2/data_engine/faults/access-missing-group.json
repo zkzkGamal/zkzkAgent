@@ -1,0 +1,45 @@
+{
+  "id": "access-missing-group",
+  "report": [
+    "{{user}} can't save files in {{folder}}: 'Permission denied'. {{friend}} can.",
+    "Please help {{user}}. They should be able to work in {{folder}}, like {{friend}}, but they can't even open it."
+  ],
+  "vm": "base",
+  "packages": ["passwd", "util-linux"],
+  "restart": [],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "useradd --create-home --shell /bin/bash {{friend}}",
+    "groupadd {{group}}",
+    "usermod -aG {{first}} {{user}}",
+    "usermod -aG {{second}} {{user}}",
+    "sed -i '/^{{group}}:/s/$/{{friend}},{{user}}/' /etc/group /etc/gshadow",
+    "install -d -m 2770 -g {{group}} {{folder}}",
+    "echo 'Shared notes' > {{folder}}/{{file}}",
+    "chmod 660 {{folder}}/{{file}}"
+  ],
+  "inject": [
+    "sed -i '/^{{group}}:/s/,{{user}}$//' /etc/group /etc/gshadow"
+  ],
+  "symptom": [
+    "! runuser -u {{user}} -- touch {{folder}}/from-{{user}}"
+  ],
+  "fix": [
+    "usermod -aG {{group}} {{user}}"
+  ],
+  "check": [
+    "runuser -u {{user}} -- touch {{folder}}/from-{{user}}",
+    "runuser -u {{user}} -- grep -q 'Shared notes' {{folder}}/{{file}}"
+  ],
+  "keep": [
+    "id -nG {{user}} | grep -w {{first}} | grep -qw {{second}}",
+    "! id -nG {{user}} | grep -qwE 'root|sudo'",
+    "test -z \"$(find {{folder}} -maxdepth 0 -perm /007)\"",
+    "runuser -u {{friend}} -- test -w {{folder}}/{{file}}"
+  ],
+  "variants": [
+    {"user": "mona", "friend": "karim", "group": "choir", "folder": "/srv/choir", "file": "concert.txt", "first": "audio", "second": "cdrom"},
+    {"user": "yuki", "friend": "tom", "group": "orders", "folder": "/var/lib/shop/orders", "file": "today.csv", "first": "plugdev", "second": "video"},
+    {"user": "omar", "friend": "elena", "group": "family", "folder": "/data/family-photos", "file": "index.txt", "first": "video", "second": "dialout"}
+  ]
+}

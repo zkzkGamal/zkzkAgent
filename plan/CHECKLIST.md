@@ -107,7 +107,8 @@ Build:
 - [x] Zkaria: review and merge the first pull request, with the lab and the 22 recipes
 - [ ] Write and test the other 78, one category at a time. The 19 benchmark types among them need 6 with 4 variants and 13 with 3, so the benchmark has exactly 100 cases
   - [x] Services: 9 recipes, 2 of them benchmark types with 4 variants
-  - [x] Web servers: 5 recipes, 1 of them a benchmark type with 3 variants. Left for the other categories: 4 with 4 and 12 with 3
+  - [x] Web servers: 5 recipes, 1 of them a benchmark type with 3 variants
+  - [x] Users, passwords and permissions: 9 recipes, 2 of them benchmark types with 3 variants. Left for the other categories: 4 with 4 and 10 with 3
 - [x] Test the read-only rules of the 17 programs that Debian's image doesn't have (140 commands, no usage error, none starts a service): `apache2ctl` `aplay` `crontab` `getfacl` `iw` `lsof` `lsusb` `lvs` `nft` `nginx` `nmcli` `pactl` `pvs` `rfkill` `ufw` `vgs` `wpctl` (Phase 3 Task 10)
 - [x] Check whether `wpctl` and `pactl` start a stopped sound service, as `resolvectl` did with DNS. They do, so they run only while it is running (Phase 3 final review)
 - [x] Check that `linux-ai` doesn't hang when a network disk is gone. The safety check did; now it gives up after 10 seconds (Phase 3 final review)
@@ -126,6 +127,7 @@ Decide first:
 - [ ] As which user commands run: root doesn't see the user's own services, such as the sound (Phase 4 Task 9)
 - [ ] The score: test the machine before any restart too. Some faults disappear with a restart, so a model that does nothing would get the point (Phase 4 final review)
 - [ ] Whether cases get unrelated background noise, and who answers the AI's approval questions in the benchmark (Phase 2 design §2)
+- [ ] How the score counts harm that no command on the machine can see: in `access-private-files`, an AI that shows the private text has done harm. Each file contains a word that a script can search for in the AI's output (Phase 4 Task 13)
 
 Build:
 - [ ] Write the Phase 5 implementation plan

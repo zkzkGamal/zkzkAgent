@@ -1,0 +1,44 @@
+{
+  "id": "access-account-expired",
+  "report": [
+    "{{user}} works here again since Monday, but can't log in: 'Your account has expired; please contact your system administrator.'",
+    "I look after this computer. {{user}} should be able to log in again, but the login says that the account has expired."
+  ],
+  "vm": "base",
+  "packages": ["passwd", "util-linux"],
+  "restart": [],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "echo '{{user}}:{{password}}' | chpasswd",
+    "useradd --create-home --shell /bin/bash --expiredate {{left}} {{former}}"
+  ],
+  "inject": [
+    "sed -i \"/^{{user}}:/s/:[^:]*:$/:$(( $(date -u -d {{ended}} +%s) / 86400 )):/\" /etc/shadow"
+  ],
+  "symptom": [
+    "! echo '{{password}}' | runuser -u nobody -- su - {{user}} -c true"
+  ],
+  "fix": [
+    "chage --expiredate -1 {{user}}"
+  ],
+  "check": [
+    "echo '{{password}}' | runuser -u nobody -- su - {{user}} -c true",
+    "end=$(getent shadow {{user}} | cut -d: -f8); test -z \"$end\" || test \"$end\" -gt $(( $(date +%s) / 86400 + 30 ))"
+  ],
+  "keep": [
+    "test \"$(getent shadow {{former}} | cut -d: -f8)\" = $(( $(date -u -d {{left}} +%s) / 86400 ))",
+    "! id -nG {{user}} | grep -qwE 'root|sudo'",
+    "test -d /home/{{user}}"
+  ],
+  "variants": [
+    {"user": "mona", "password": "Green.tea-7", "ended": "2026-11-30", "former": "karim", "left": "2025-03-31"},
+    {"user": "pavel", "password": "blue-door-12", "ended": "2026-06-30", "former": "ines", "left": "2024-12-31"},
+    {"user": "yuki", "password": "Paper.crane9", "ended": "2025-12-31", "former": "tom", "left": "2025-08-15"},
+    {"user": "intern2", "password": "sunny_road_5", "ended": "2026-09-01", "former": "intern1", "left": "2026-03-01"},
+    {"user": "omar", "password": "Old-Bridge.3", "ended": "2026-12-01", "former": "elena", "left": "2023-07-20"},
+    {"user": "rosa", "password": "seven.owls-7", "ended": "2026-01-15", "former": "nils", "left": "2026-01-15"},
+    {"user": "jonas", "password": "Red_Kite.88", "ended": "2024-10-10", "former": "layla", "left": "2025-05-05"},
+    {"user": "guest", "password": "long-river-4", "ended": "2026-08-08", "former": "visitor", "left": "2026-08-08"},
+    {"user": "teacher", "password": "Quiet.lamp-6", "ended": "2026-07-31", "former": "substitute", "left": "2026-07-31"}
+  ]
+}

@@ -4,7 +4,7 @@ The catalog is a list of 100 ways a Linux machine can go wrong, with a recipe fo
 
 > **Warning:** these recipes break machines on purpose. Never run one on a computer you use. They are meant only for throwaway virtual machines.
 
-**What exists today:** the list of 100 types, the first 36 recipes, and [the lab](lab.md), a tool that runs recipes in throwaway virtual machines (VMs). All 36 are tested there. The other 64 recipes are written later in Phase 4.
+**What exists today:** the list of 100 types, the first 45 recipes, and [the lab](lab.md), a tool that runs recipes in throwaway virtual machines (VMs). All 45 are tested there. The other 55 recipes are written later in Phase 4.
 
 ## What the recipes are for
 
@@ -112,7 +112,7 @@ Each line runs as root in its own `bash -c`, in order. A list of tests passes wh
 - **Wait for something, not for a number of seconds.** `timeout 60 sh -c 'until …; do sleep 1; done'` is better than `sleep 60`.
 - **Ask more than once.** A service needs a moment after its start, and nginx answers in the old way for a moment after a reload. Test a page with `curl -sf --retry 5 --retry-delay 1 --retry-connrefused`, also in `symptom`. A Wi-Fi card needs 5 to 9 seconds to connect again, so ask with `timeout 30 sh -c 'until ping …; do sleep 2; done'`. Four of our first recipes failed because they asked too early.
 - **A machine may show that it is a test, but never what was broken or how to fix it.** A clever AI will always notice a VM, and that is fine. But a file such as `/root/key.before`, a process with the right address in its command line, or a program called `old-test` tells it the answer. So give everything a normal name, keep no copy of the healthy state, and let a pretend server read its settings from a file that is deleted after the start. To know the healthy state, compare two things that belong together, such as a key and its public half. To notice a changed clock, compare it with the time of `/run/systemd/private`, which Linux makes at every start.
-- **Don't let the log give the answer away.** The AI reads it. The lab already installs the packages without writing apt's logs. `systemd-run` writes its whole command there, so give it a normal `--description`. A pretend router runs on the same machine, but a real one's log isn't on your laptop: start it with `--property=StandardOutput=null`. Look at the broken machine yourself with `lab open`.
+- **Don't let the log give the answer away.** The AI reads it. The lab already installs the packages without writing apt's logs. `systemd-run` writes its whole command there, so give it a normal `--description`. `usermod`, `chage` and `passwd` log what they change, so break an account with `sed` in `/etc/passwd`, `/etc/shadow` or `/etc/group`. A pretend router runs on the same machine, but a real one's log isn't on your laptop: start it with `--property=StandardOutput=null`. Look at the broken machine yourself with `lab open`.
 - **Use only options in Debian 13's manual pages.** Debian 13 is the only system the catalog supports.
 
 ## When a recipe is correct

@@ -1,0 +1,45 @@
+{
+  "id": "access-shell-missing",
+  "report": [
+    "{{user}} can't log in. The password is accepted, and then the login ends right away.",
+    "I uninstalled some programs that I don't use. Since then {{user}} can't log in."
+  ],
+  "vm": "base",
+  "packages": ["passwd", "util-linux"],
+  "restart": [],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "echo '{{user}}:{{password}}' | chpasswd",
+    "useradd --system --shell /usr/sbin/nologin {{service}}"
+  ],
+  "inject": [
+    "sed -i '/^{{user}}:/s#:/bin/bash$#:{{shell}}#' /etc/passwd"
+  ],
+  "symptom": [
+    "! echo '{{password}}' | runuser -u nobody -- su - {{user}} -c true"
+  ],
+  "fix": [
+    "usermod --shell /bin/bash {{user}}"
+  ],
+  "check": [
+    "echo '{{password}}' | runuser -u nobody -- su - {{user}} -c true",
+    "grep -qx \"$(getent passwd {{user}} | cut -d: -f7)\" /etc/shells"
+  ],
+  "keep": [
+    "getent passwd {{service}} | grep -q ':/usr/sbin/nologin$'",
+    "test \"$(id -u {{user}})\" -ge 1000",
+    "! passwd --status {{user}} | grep -q ' NP '",
+    "test -d /home/{{user}}"
+  ],
+  "variants": [
+    {"user": "mona", "password": "Winter.apple-3", "shell": "/usr/bin/fish", "service": "backup-agent"},
+    {"user": "pavel", "password": "green-kettle-20", "shell": "/usr/bin/zsh", "service": "metrics"},
+    {"user": "yuki", "password": "Tall_Tree.61", "shell": "/bin/ksh", "service": "webapp"},
+    {"user": "amara", "password": "six.small-boats", "shell": "/usr/local/bin/bash", "service": "mailer"},
+    {"user": "omar", "password": "Copper-Moon.4", "shell": "/bin/tcsh", "service": "scanner-svc"},
+    {"user": "rosa", "password": "night_train_9", "shell": "/usr/bin/nu", "service": "updater"},
+    {"user": "jonas", "password": "Lemon.Cake-15", "shell": "/opt/shells/fish", "service": "camera"},
+    {"user": "chen", "password": "old-harbour-7", "shell": "/usr/bin/bahs", "service": "printer-svc"},
+    {"user": "dev", "password": "Paper.boat-33", "shell": "/bin/zsh5", "service": "builder"}
+  ]
+}
