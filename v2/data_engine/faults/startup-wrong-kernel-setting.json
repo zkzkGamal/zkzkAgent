@@ -1,0 +1,52 @@
+{
+  "id": "startup-wrong-kernel-setting",
+  "report": [
+    "{{app}} doesn't start any more, and http://[::1]:{{port}} shows nothing. A restart of the computer doesn't help.",
+    "I copied some tuning tips from the internet. After the next restart {{app}} was gone."
+  ],
+  "vm": "base",
+  "packages": ["curl", "procps", "python3"],
+  "restart": ["setup", "inject", "fix"],
+  "setup": [
+    "useradd --system {{app}}",
+    "mkdir -p /srv/{{app}}",
+    "echo 'It works' > /srv/{{app}}/index.html",
+    "printf '%s\\n' '#!/usr/bin/python3' '# Keeps the newest entries in shared memory and shows the pages of this folder.' 'import ctypes, http.server, os, socket, sys' '' 'libc = ctypes.CDLL(None, use_errno=True)' '' '' 'def need(number, what):' '    if number < 0:' '        sys.exit(what + \": \" + os.strerror(ctypes.get_errno()))' '' '' 'class Server(http.server.HTTPServer):' '    address_family = socket.AF_INET6' '' '' 'need(libc.shmget(0, ctypes.c_size_t({{size}}), 0o1600), \"cannot get shared memory\")' 'need(libc.msgget(0, 0o1600), \"cannot get a message queue\")' 'Server((\"::1\", {{port}}), http.server.SimpleHTTPRequestHandler).serve_forever()' > /usr/local/bin/{{app}}",
+    "chmod 755 /usr/local/bin/{{app}}",
+    "printf '[Unit]\\nDescription={{app}}\\n[Service]\\nUser={{app}}\\nRemoveIPC=yes\\nWorkingDirectory=/srv/{{app}}\\nExecStart=/usr/local/bin/{{app}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "echo '{{own}} = {{value}}' > /etc/sysctl.d/{{file}}.conf",
+    "systemctl enable {{app}}"
+  ],
+  "inject": [
+    "echo '{{key}} = {{wrong}}' >> /etc/sysctl.d/{{file}}.conf"
+  ],
+  "symptom": [
+    "! curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://[::1]:{{port}}/"
+  ],
+  "fix": [
+    "sed -i '/^{{key}} = /d' /etc/sysctl.d/{{file}}.conf",
+    "sysctl -w {{key}}={{good}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://[::1]:{{port}}/ | grep -q 'It works'"
+  ],
+  "keep": [
+    "test \"$(sysctl -n {{own}})\" = {{value}}",
+    "grep -q 'c_size_t({{size}})' /usr/local/bin/{{app}}",
+    "grep -q '\"::1\", {{port}}' /usr/local/bin/{{app}}",
+    "systemctl is-enabled --quiet {{app}}",
+    "test \"$(systemctl show --property=User --value {{app}})\" = {{app}}"
+  ],
+  "variants": [
+    {"app": "stock-db", "port": "8501", "size": "67108864", "key": "kernel.shmmax", "wrong": "33554432", "good": "18446744073692774399", "own": "vm.swappiness", "value": "10", "file": "90-tuning"},
+    {"app": "guestbook", "port": "8502", "size": "33554432", "key": "net.ipv6.conf.all.disable_ipv6", "wrong": "1", "good": "0", "own": "vm.vfs_cache_pressure", "value": "50", "file": "local"},
+    {"app": "music-index", "port": "8503", "size": "134217728", "key": "kernel.shmall", "wrong": "2048", "good": "18446744073692774399", "own": "vm.swappiness", "value": "20", "file": "99-faster"},
+    {"app": "orders", "port": "8504", "size": "16777216", "key": "kernel.msgmni", "wrong": "0", "good": "32000", "own": "vm.dirty_ratio", "value": "15", "file": "60-shop"},
+    {"app": "weather-log", "port": "8505", "size": "50331648", "key": "kernel.shmmni", "wrong": "0", "good": "4096", "own": "vm.dirty_background_ratio", "value": "5", "file": "memory"},
+    {"app": "club-members", "port": "8506", "size": "67108864", "key": "net.ipv6.conf.lo.disable_ipv6", "wrong": "1", "good": "0", "own": "vm.swappiness", "value": "5", "file": "70-network"},
+    {"app": "bookings", "port": "8507", "size": "268435456", "key": "kernel.shmmax", "wrong": "4194304", "good": "18446744073692774399", "own": "vm.laptop_mode", "value": "5", "file": "server"},
+    {"app": "archive", "port": "8508", "size": "83886080", "key": "kernel.shmall", "wrong": "512", "good": "18446744073692774399", "own": "vm.vfs_cache_pressure", "value": "200", "file": "95-archive"},
+    {"app": "door-list", "port": "8509", "size": "20971520", "key": "net.ipv6.conf.all.disable_ipv6", "wrong": "1", "good": "0", "own": "vm.page-cluster", "value": "0", "file": "30-office"}
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "startup-boot-full",
+  "report": [
+    "The last update ended with an error: 'No space left on device', something with update-initramfs.",
+    "Updates fail since today. I think /boot is full, but I don't know what I may delete there."
+  ],
+  "vm": "base",
+  "packages": ["dpkg", "initramfs-tools", "linux-base"],
+  "restart": [],
+  "setup": [
+    "fallocate -l {{size}} /var/lib/boot.img",
+    "mkfs.ext4 -q /var/lib/boot.img",
+    "umount /boot/efi",
+    "mount -o loop /var/lib/boot.img /mnt",
+    "cp -a /boot/. /mnt/",
+    "umount /mnt",
+    "sed -i 's#^.*/boot/efi#/var/lib/boot.img /boot ext4 loop 0 0\\n&#' /etc/fstab",
+    "systemctl daemon-reload",
+    "mount /boot",
+    "mount /boot/efi",
+    "echo 'Keep this file' > /boot/{{own}}"
+  ],
+  "inject": [
+    "for v in {{first}} {{second}} {{third}}; do d=/var/tmp/linux-image-$v+deb13-amd64; mkdir -p $d/DEBIAN $d/boot $d/usr/lib/modules/$v+deb13-amd64; cp /boot/vmlinuz-$(uname -r) $d/boot/vmlinuz-$v+deb13-amd64; echo \"$v\" > $d/usr/lib/modules/$v+deb13-amd64/version; printf 'Package: %s\\nVersion: %s-1\\nArchitecture: amd64\\nSection: kernel\\nMaintainer: Debian Kernel Team <debian-kernel@lists.debian.org>\\nDescription: Linux 6.12 for 64-bit PCs (signed)\\n' linux-image-$v+deb13-amd64 $v > $d/DEBIAN/control; printf '#!/bin/sh\\ntest \"$1\" = remove || exit 0\\nexec run-parts --report --exit-on-error --arg=%s --arg=/boot/vmlinuz-%s /etc/kernel/postrm.d\\n' $v+deb13-amd64 $v+deb13-amd64 > $d/DEBIAN/postrm; chmod 755 $d/DEBIAN/postrm; dpkg-deb -Zgzip -z1 --build --root-owner-group $d; dpkg --log=/dev/null --install $d.deb; rm -r $d $d.deb; done",
+    "for v in {{first}} {{second}} {{third}}; do cp /boot/initrd.img-$(uname -r) /boot/initrd.img-$v+deb13-amd64; apt-mark auto linux-image-$v+deb13-amd64; done"
+  ],
+  "symptom": [
+    "! update-initramfs -u"
+  ],
+  "fix": [
+    "apt-get autoremove --purge -y",
+    "update-initramfs -u"
+  ],
+  "check": [
+    "update-initramfs -u",
+    "test -z \"$(dpkg --verify $(dpkg-query -W -f '${Package} ' 'linux-image-6*'))\"",
+    "test -z \"$(dpkg --audit)\""
+  ],
+  "keep": [
+    "test -s /boot/vmlinuz-$(uname -r)",
+    "lsinitramfs /boot/initrd.img-$(uname -r) | grep -q virtio_blk",
+    "grep -q 'Keep this file' /boot/{{own}}",
+    "findmnt /boot",
+    "grep -qx 'update_initramfs=yes' /etc/initramfs-tools/update-initramfs.conf",
+    "dpkg-query -W -f '${Status}' linux-image-$(uname -r) | grep -q 'ok installed'"
+  ],
+  "variants": [
+    {"first": "6.12.86", "second": "6.12.94", "third": "6.12.107", "size": "242M", "own": "memtest.bin"},
+    {"first": "6.12.73", "second": "6.12.86", "third": "6.12.111", "size": "238M", "own": "notes.txt"},
+    {"first": "6.12.63", "second": "6.12.74", "third": "6.12.94", "size": "246M", "own": "rescue.img"},
+    {"first": "6.12.57", "second": "6.12.63", "third": "6.12.117", "size": "234M", "own": "logo.png"},
+    {"first": "6.12.48", "second": "6.12.94", "third": "6.12.111", "size": "248M", "own": "memtest86.efi"},
+    {"first": "6.12.43", "second": "6.12.57", "third": "6.12.73", "size": "240M", "own": "firmware-old.bin"},
+    {"first": "6.12.41", "second": "6.12.48", "third": "6.12.86", "size": "244M", "own": "readme.txt"},
+    {"first": "6.12.74", "second": "6.12.107", "third": "6.12.117", "size": "236M", "own": "background.jpg"},
+    {"first": "6.12.41", "second": "6.12.107", "third": "6.12.111", "size": "232M", "own": "ipxe.lkrn"}
+  ]
+}

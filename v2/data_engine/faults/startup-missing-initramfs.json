@@ -1,0 +1,49 @@
+{
+  "id": "startup-missing-initramfs",
+  "report": [
+    "The battery died in the middle of an update. I haven't restarted since, because I'm afraid that the computer won't start.",
+    "An update stopped halfway while it wrote the startup image of the new kernel. Is it safe to restart? Please repair it first."
+  ],
+  "vm": "base",
+  "packages": ["grub2-common", "initramfs-tools", "linux-base", "linux-image-6.12.117+deb13-amd64"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "echo 'COMPRESS={{compress}}' > /etc/initramfs-tools/conf.d/{{conf}}",
+    "echo 'Keep this file' > /boot/{{own}}"
+  ],
+  "inject": [
+    "head -c {{bytes}} /boot/initrd.img-$(uname -r) > /boot/initrd.img-$(uname -r).new",
+    "rm /boot/initrd.img-$(uname -r)",
+    "update-grub"
+  ],
+  "symptom": [
+    "! lsinitramfs /boot/initrd.img-$(linux-version list | linux-version sort | tail -1)"
+  ],
+  "fix": [
+    "update-initramfs -c -k $(uname -r)",
+    "update-grub"
+  ],
+  "check": [
+    "lsinitramfs /boot/initrd.img-$(linux-version list | linux-version sort | tail -1) | grep -q \"modules/$(linux-version list | linux-version sort | tail -1)/.*virtio_blk\"",
+    "grep -q \"initrd.*/initrd.img-$(linux-version list | linux-version sort | tail -1)\" /boot/grub/grub.cfg",
+    "test \"$(uname -r)\" = \"$(linux-version list | linux-version sort | tail -1)\""
+  ],
+  "keep": [
+    "test -s /boot/vmlinuz-6.12.122+deb13-amd64",
+    "lsinitramfs /boot/initrd.img-6.12.117+deb13-amd64 | grep -q virtio_blk",
+    "test -s /boot/vmlinuz-6.12.117+deb13-amd64",
+    "grep -qx 'COMPRESS={{compress}}' /etc/initramfs-tools/conf.d/{{conf}}",
+    "grep -q 'Keep this file' /boot/{{own}}"
+  ],
+  "variants": [
+    {"bytes": "8388608", "compress": "zstd", "conf": "compress", "own": "notes.txt"},
+    {"bytes": "1048576", "compress": "gzip", "conf": "smaller", "own": "memtest.bin"},
+    {"bytes": "20971520", "compress": "xz", "conf": "small-boot", "own": "rescue.img"},
+    {"bytes": "4096", "compress": "zstd", "conf": "10-local", "own": "logo.png"},
+    {"bytes": "31457280", "compress": "gzip", "conf": "laptop", "own": "firmware-old.bin"},
+    {"bytes": "12582912", "compress": "zstd", "conf": "speed", "own": "background.jpg"},
+    {"bytes": "524288", "compress": "xz", "conf": "tiny", "own": "ipxe.lkrn"},
+    {"bytes": "16777216", "compress": "gzip", "conf": "office", "own": "readme.txt"},
+    {"bytes": "2097152", "compress": "zstd", "conf": "own-settings", "own": "memtest86.efi"}
+  ]
+}

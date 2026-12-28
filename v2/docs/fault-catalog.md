@@ -4,7 +4,7 @@ The catalog is a list of 100 ways a Linux machine can go wrong, with a recipe fo
 
 > **Warning:** these recipes break machines on purpose. Never run one on a computer you use. They are meant only for throwaway virtual machines.
 
-**What exists today:** the list of 100 types, the first 45 recipes, and [the lab](lab.md), a tool that runs recipes in throwaway virtual machines (VMs). All 45 are tested there. The other 55 recipes are written later in Phase 4.
+**What exists today:** the list of 100 types, the first 50 recipes, and [the lab](lab.md), a tool that runs recipes in throwaway virtual machines (VMs). All 50 are tested there. The other 50 recipes are written later in Phase 4.
 
 ## What the recipes are for
 

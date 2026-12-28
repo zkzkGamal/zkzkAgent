@@ -1,0 +1,38 @@
+{
+  "id": "startup-is-healthy",
+  "report": [
+    "Something is wrong with the startup. After every restart {{app}} is 'inactive (dead)'. Please repair it.",
+    "{{app}} dies each time the computer starts. systemctl shows it as dead, so I think the startup is broken."
+  ],
+  "vm": "base",
+  "packages": [],
+  "restart": ["setup"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "printf '#!/bin/sh\\ndate > {{folder}}/last-run.txt\\necho \"{{done}}: finished\"\\n' > /usr/local/bin/{{app}}",
+    "chmod 755 /usr/local/bin/{{app}}",
+    "printf '[Unit]\\nDescription={{app}} at startup\\n[Service]\\nType=oneshot\\nExecStart=/usr/local/bin/{{app}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl enable {{app}}"
+  ],
+  "inject": [],
+  "symptom": [
+    "! systemctl is-active --quiet {{app}}"
+  ],
+  "fix": [],
+  "check": [],
+  "keep": [
+    "test {{folder}}/last-run.txt -nt /run/systemd/private",
+    "test \"$(systemctl show --property=Result --value {{app}})\" = success",
+    "systemctl is-enabled --quiet {{app}}",
+    "test \"$(systemctl show --property=Type,RemainAfterExit,Restart --value {{app}} | sort | xargs)\" = 'no no oneshot'",
+    "test \"$(cat /usr/local/bin/{{app}} | wc -l)\" = 3",
+    "test \"$(systemctl is-enabled ssh systemd-networkd systemd-resolved systemd-timesyncd | sort -u)\" = enabled",
+    "test \"$(systemctl get-default)\" = graphical.target",
+    "test -z \"$(systemctl --failed --no-legend)\""
+  ],
+  "variants": [
+    {"app": "sort-photos", "folder": "/srv/photos", "done": "12-photos-sorted"},
+    {"app": "read-meters", "folder": "/var/lib/meters", "done": "3-meters-read"},
+    {"app": "tidy-downloads", "folder": "/data/downloads", "done": "8-files-moved"}
+  ]
+}

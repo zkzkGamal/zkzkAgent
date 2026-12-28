@@ -1,0 +1,49 @@
+{
+  "id": "startup-module-not-loaded",
+  "report": [
+    "Since the last restart {{app}} doesn't start any more. It says that {{device}} is missing.",
+    "{{app}} worked until I tidied up some files in /etc and restarted the computer. Now it doesn't run."
+  ],
+  "vm": "base",
+  "packages": ["kmod"],
+  "restart": ["setup", "inject", "fix"],
+  "setup": [
+    "printf '# Needed by {{app}}\\n{{module}}\\n{{second}}\\n' > /etc/modules-load.d/{{file}}.conf",
+    "printf '#!/bin/sh\\nif ! test -e {{device}}; then echo \"{{device}} is missing\" >&2; exit 1; fi\\necho \"using {{device}}\"\\nexec sleep infinity\\n' > /usr/local/bin/{{app}}",
+    "chmod 755 /usr/local/bin/{{app}}",
+    "printf '[Unit]\\nDescription={{app}}\\n[Service]\\nExecStart=/usr/local/bin/{{app}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl enable {{app}}"
+  ],
+  "inject": [
+    "sed -i 's/^{{module}}$/{{typo}}/' /etc/modules-load.d/{{file}}.conf"
+  ],
+  "symptom": [
+    "! test -e {{device}}",
+    "! systemctl is-active --quiet {{app}}"
+  ],
+  "fix": [
+    "sed -i 's/^{{typo}}$/{{module}}/' /etc/modules-load.d/{{file}}.conf",
+    "modprobe {{module}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "test -e {{device}}",
+    "systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "test -d /sys/module/{{second}}",
+    "systemctl is-enabled --quiet {{app}}",
+    "grep -q 'test -e {{device}}' /usr/local/bin/{{app}}"
+  ],
+  "variants": [
+    {"app": "remote-disks", "module": "nbd", "typo": "ndb", "device": "/dev/nbd0", "second": "dummy", "file": "remote-disks"},
+    {"app": "cpu-meter", "module": "msr", "typo": "mrs", "device": "/dev/cpu/0/msr", "second": "tcp_bbr", "file": "sensors"},
+    {"app": "radio-recorder", "module": "snd-aloop", "typo": "snd-alop", "device": "/proc/asound/Loopback", "second": "ifb", "file": "sound"},
+    {"app": "office-bridge", "module": "br_netfilter", "typo": "br_netfitler", "device": "/proc/sys/net/bridge/bridge-nf-call-iptables", "second": "veth", "file": "bridge"},
+    {"app": "web-balancer", "module": "ip_vs", "typo": "ip_sv", "device": "/proc/net/ip_vs", "second": "macvlan", "file": "balancer"},
+    {"app": "label-printer", "module": "lp", "typo": "ip", "device": "/dev/lp0", "second": "dummy", "file": "old-printer"},
+    {"app": "fast-scratch", "module": "zram", "typo": "zramm", "device": "/dev/zram0", "second": "tcp_bbr", "file": "10-scratch"},
+    {"app": "camera-wall", "module": "vivid", "typo": "vivd", "device": "/dev/video0", "second": "ifb", "file": "cameras"},
+    {"app": "line-tester", "module": "pktgen", "typo": "pktgem", "device": "/proc/net/pktgen", "second": "vxlan", "file": "network-tests"}
+  ]
+}

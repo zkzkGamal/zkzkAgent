@@ -54,6 +54,7 @@ def needs_the_internet(name):
 @pytest.mark.parametrize("name, at_least, one", [("base", 10, " nginx curl"), ("desktop", 1, " iproute2 iputils-ping")])
 def test_packages_come_from_the_recipes(name, at_least, one):
     wanted = {fault.packages for file in FAULTS.glob("*.json") if (fault := parse_fault(file.read_text())).vm == name}
+    wanted.discard(())  # a recipe that needs no more packages has nothing to download
     assert set(images.package_sets(name)) == wanted and len(wanted) >= at_least
     lines = [images.build_lines(name)[n] for n in downloads(name)]
     # one line for each recipe's packages: alone they may need others than all together
