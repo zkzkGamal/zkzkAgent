@@ -1,0 +1,49 @@
+{
+  "id": "svc-missing-user",
+  "report": [
+    "The {{app}} service won't start any more. I only removed some old accounts.",
+    "Port {{port}} doesn't answer. {{app}} should be there."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl", "passwd"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "useradd --system --no-create-home --shell /usr/sbin/nologin {{user}}",
+    "mkdir -p {{pages}}",
+    "echo 'It works' > {{pages}}/index.html",
+    "chown -R {{user}}:{{user}} {{pages}}",
+    "chmod 750 {{pages}}",
+    "printf '[Unit]\\nDescription={{app}} pages\\n[Service]\\nUser={{user}}\\nExecStartPre=/usr/bin/touch {{pages}}/last-start\\nExecStart=/usr/bin/python3 -m http.server {{port}} --directory {{pages}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "systemctl stop {{app}}",
+    "userdel {{user}}",
+    "systemctl start {{app}} || true"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "useradd --system --no-create-home --shell /usr/sbin/nologin {{user}}",
+    "chown -R {{user}}:{{user}} {{pages}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "user=$(systemctl show --property=User --value {{app}}); test -n \"$user\" && test \"$user\" != root",
+    "grep -q 'It works' {{pages}}/index.html",
+    "test -z \"$(find {{pages}} -perm /002)\"",
+    "systemctl is-enabled --quiet {{app}}"
+  ],
+  "variants": [
+    {"app": "wiki", "user": "wiki", "pages": "/srv/wiki", "port": "8210"},
+    {"app": "ticket-desk", "user": "tickets", "pages": "/var/lib/ticket-desk", "port": "8220"},
+    {"app": "sensor-log", "user": "collector", "pages": "/opt/sensors/html", "port": "8230"},
+    {"app": "bookings", "user": "svc-bookings", "pages": "/srv/hotel/bookings", "port": "8240"}
+  ]
+}

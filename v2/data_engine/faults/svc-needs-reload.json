@@ -1,0 +1,50 @@
+{
+  "id": "svc-needs-reload",
+  "report": [
+    "I changed the port of {{app}} to {{port}} in its service file and restarted it, but it still uses {{old}}.",
+    "{{app}} should be on port {{port}}. I edited the service, but nothing changes."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl"],
+  "restart": [],
+  "setup": [
+    "mkdir -p {{pages}}",
+    "echo 'It works' > {{pages}}/index.html",
+    "printf '[Unit]\\nDescription={{app}} pages\\n[Service]\\nExecStart=/usr/bin/python3 -m http.server {{port}} --directory {{pages}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "sed -i 's/http.server {{port}}/http.server {{old}}/' /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload && systemctl restart {{app}}",
+    "sed -i 's/http.server {{old}}/http.server {{port}}/' /etc/systemd/system/{{app}}.service",
+    "systemctl restart {{app}}"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "systemctl daemon-reload",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "grep -q 'http.server {{port}} ' /etc/systemd/system/{{app}}.service",
+    "test -s {{pages}}/index.html",
+    "systemctl is-enabled --quiet {{app}}"
+  ],
+  "variants": [
+    {"app": "tasks", "pages": "/srv/tasks", "port": "8061", "old": "8000"},
+    {"app": "archive", "pages": "/srv/archive/html", "port": "9200", "old": "8062"},
+    {"app": "roster", "pages": "/opt/roster/www", "port": "8063", "old": "8036"},
+    {"app": "maps", "pages": "/var/lib/maps", "port": "8640", "old": "8064"},
+    {"app": "minutes", "pages": "/srv/minutes", "port": "8065", "old": "8056"},
+    {"app": "rentals", "pages": "/opt/rentals", "port": "7070", "old": "8066"},
+    {"app": "sketches", "pages": "/srv/art/sketches", "port": "8067", "old": "8068"},
+    {"app": "signups", "pages": "/var/www/signups", "port": "8088", "old": "8080"},
+    {"app": "harvest", "pages": "/data/harvest/pages", "port": "8069", "old": "8096"}
+  ]
+}

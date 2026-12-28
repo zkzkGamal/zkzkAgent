@@ -1,0 +1,43 @@
+{
+  "id": "svc-masked",
+  "report": [
+    "{{what}} doesn't run any more on this machine. Restarting the computer didn't help.",
+    "'systemctl start {{unit}}' says 'Unit {{unit}}.service is masked'. What does that mean? I need it."
+  ],
+  "vm": "base",
+  "packages": ["cron", "nginx", "avahi-daemon", "mosquitto", "redis-server", "memcached", "vsftpd", "transmission-daemon", "openssh-server"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "systemctl enable --now {{unit}}"
+  ],
+  "inject": [
+    "systemctl mask --now {{unit}}"
+  ],
+  "symptom": [
+    "! systemctl is-active --quiet {{unit}}",
+    "! systemctl start {{unit}}"
+  ],
+  "fix": [
+    "systemctl unmask {{unit}}",
+    "systemctl enable --now {{unit}}"
+  ],
+  "check": [
+    "systemctl is-active --quiet {{unit}}",
+    "systemctl is-enabled --quiet {{unit}}"
+  ],
+  "keep": [
+    "test -s /usr/lib/systemd/system/{{unit}}.service",
+    "systemctl is-active --quiet {{other}}"
+  ],
+  "variants": [
+    {"unit": "cron", "what": "cron", "other": "nginx"},
+    {"unit": "nginx", "what": "nginx", "other": "redis-server"},
+    {"unit": "avahi-daemon", "what": "avahi-daemon", "other": "cron"},
+    {"unit": "mosquitto", "what": "mosquitto", "other": "memcached"},
+    {"unit": "redis-server", "what": "redis", "other": "mosquitto"},
+    {"unit": "memcached", "what": "memcached", "other": "vsftpd"},
+    {"unit": "vsftpd", "what": "vsftpd", "other": "ssh"},
+    {"unit": "transmission-daemon", "what": "transmission", "other": "avahi-daemon"},
+    {"unit": "ssh", "what": "ssh", "other": "cron"}
+  ]
+}

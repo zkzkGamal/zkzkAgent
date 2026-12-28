@@ -38,9 +38,9 @@
     "systemctl is-enabled --quiet {{app}}"
   ],
   "variants": [
-    {"app": "invoices", "folder": "/srv/invoices", "port": "8120", "message": "old-test"},
-    {"app": "calendar", "folder": "/opt/calendar/web", "port": "8500", "message": "debug-listener"},
+    {"app": "invoices", "folder": "/srv/invoices", "port": "8120", "message": "welcome"},
+    {"app": "calendar", "folder": "/opt/calendar/web", "port": "8500", "message": "ready"},
     {"app": "inventory", "folder": "/var/lib/inventory", "port": "9300", "message": "hello"},
-    {"app": "guestbook", "folder": "/srv/guestbook/html", "port": "8765", "message": "demo-v1"}
+    {"app": "guestbook", "folder": "/srv/guestbook/html", "port": "8765", "message": "under-construction"}
   ]
 }

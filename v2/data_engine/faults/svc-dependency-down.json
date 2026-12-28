@@ -1,0 +1,55 @@
+{
+  "id": "svc-dependency-down",
+  "report": [
+    "The {{app}} service doesn't start. It says something about a dependency.",
+    "I changed some settings, and now the {{app}} page on port {{port}} is gone."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{data}} {{pages}}",
+    "echo 'It works' > {{data}}/list.html",
+    "echo 'DATA={{data}}' > /etc/default/{{helper}}",
+    "printf '[Unit]\\nDescription={{helper}} data\\n[Service]\\nEnvironmentFile=/etc/default/{{helper}}\\nExecStartPre=/usr/bin/ls ${DATA}\\nExecStart=/usr/bin/python3 -m http.server {{inner}} --bind 127.0.0.1 --directory ${DATA}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{helper}}.service",
+    "printf '[Unit]\\nDescription={{app}} pages\\nRequires={{helper}}.service\\nAfter={{helper}}.service\\n[Service]\\nExecStartPre=/usr/bin/curl -sf --retry 5 --retry-delay 1 --retry-connrefused -o {{pages}}/index.html http://127.0.0.1:{{inner}}/list.html\\nExecStart=/usr/bin/python3 -m http.server {{port}} --directory {{pages}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{helper}} {{app}}"
+  ],
+  "inject": [
+    "sed -i 's#^DATA=.*#DATA={{wrong}}#' /etc/default/{{helper}}",
+    "systemctl stop {{app}} {{helper}}",
+    "systemctl start {{app}} || true"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/",
+    "! systemctl is-active --quiet {{helper}}"
+  ],
+  "fix": [
+    "sed -i 's#^DATA=.*#DATA={{data}}#' /etc/default/{{helper}}",
+    "systemctl restart {{helper}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "systemctl is-active --quiet {{app}}",
+    "systemctl is-active --quiet {{helper}}"
+  ],
+  "keep": [
+    "systemctl show --property=Requires --value {{app}} | grep -qw '{{helper}}.service'",
+    "test -s {{data}}/list.html",
+    "systemctl is-enabled --quiet {{app}}",
+    "systemctl is-enabled --quiet {{helper}}"
+  ],
+  "variants": [
+    {"app": "shop", "helper": "shop-stock", "data": "/srv/shop/stock", "wrong": "/srv/shop/stcok", "pages": "/var/cache/shop", "port": "8051", "inner": "9051"},
+    {"app": "dashboard", "helper": "metrics", "data": "/var/lib/metrics", "wrong": "/var/lib/metric", "pages": "/opt/dashboard", "port": "8052", "inner": "9052"},
+    {"app": "catalogue", "helper": "books-db", "data": "/opt/books/db", "wrong": "/opt/book/db", "pages": "/srv/catalogue", "port": "8053", "inner": "9053"},
+    {"app": "scoreboard", "helper": "scores", "data": "/srv/scores/2026", "wrong": "/srv/scores/2027", "pages": "/srv/scoreboard", "port": "8054", "inner": "9054"},
+    {"app": "phonebook", "helper": "contacts", "data": "/srv/contacts", "wrong": "/data/contacts", "pages": "/var/lib/phonebook", "port": "8055", "inner": "9055"},
+    {"app": "warehouse", "helper": "parts-api", "data": "/var/lib/parts", "wrong": "/var/lib/Parts", "pages": "/opt/warehouse/html", "port": "8056", "inner": "9056"},
+    {"app": "trip-planner", "helper": "routes", "data": "/opt/routes/data", "wrong": "/opt/routes/new-data", "pages": "/srv/trips", "port": "8057", "inner": "9057"},
+    {"app": "clinic-queue", "helper": "patients", "data": "/srv/clinic/patients", "wrong": "/srv/patients", "pages": "/var/lib/queue", "port": "8058", "inner": "9058"},
+    {"app": "tournament", "helper": "players", "data": "/data/players", "wrong": "/data/player", "pages": "/srv/tournament", "port": "8059", "inner": "9059"}
+  ]
+}

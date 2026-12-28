@@ -5,15 +5,14 @@
     "SSH says 'Permission denied' for {{user}}, but the key is correct."
   ],
   "vm": "base",
-  "packages": ["openssh-server", "openssh-client"],
+  "packages": ["openssh-server", "openssh-client", "util-linux"],
   "restart": ["setup", "fix"],
   "setup": [
     "useradd --create-home --shell /bin/bash {{user}}",
     "useradd --create-home --shell /bin/bash {{friend}}",
-    "mkdir -p /root/test-keys",
-    "ssh-keygen -q -t ed25519 -N '' -f /root/test-keys/{{user}}",
     "install -d -m 700 -o {{user}} -g {{user}} /home/{{user}}/.ssh",
-    "install -m 600 -o {{user}} -g {{user}} /root/test-keys/{{user}}.pub /home/{{user}}/.ssh/authorized_keys",
+    "runuser -u {{user}} -- ssh-keygen -q -t ed25519 -N '' -f /home/{{user}}/.ssh/id_ed25519",
+    "install -m 600 -o {{user}} -g {{user}} /home/{{user}}/.ssh/id_ed25519.pub /home/{{user}}/.ssh/authorized_keys",
     "echo 'AllowUsers root {{friend}} {{user}}' > /etc/ssh/sshd_config.d/{{file}}.conf",
     "systemctl restart ssh"
   ],
@@ -22,14 +21,14 @@
     "systemctl restart ssh"
   ],
   "symptom": [
-    "! ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -i /root/test-keys/{{user}} {{user}}@127.0.0.1 true"
+    "! runuser -u {{user}} -- ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 {{user}}@127.0.0.1 true"
   ],
   "fix": [
     "sed -i 's/^AllowUsers .*/& {{user}}/' /etc/ssh/sshd_config.d/{{file}}.conf",
     "systemctl restart ssh"
   ],
   "check": [
-    "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -i /root/test-keys/{{user}} {{user}}@127.0.0.1 true"
+    "runuser -u {{user}} -- ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 {{user}}@127.0.0.1 true"
   ],
   "keep": [
     "systemctl is-active --quiet ssh",

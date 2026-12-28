@@ -16,6 +16,12 @@ from data_engine.catalog import Case
 LINE_SECONDS = 180
 CASE_SECONDS = 900
 
+# Without apt's and dpkg's logs: they would name the packages of the recipe, and so tell the AI where to look
+INSTALL = (
+    "DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Log::History=/dev/null -o Dir::Log::Terminal=/dev/null"
+    " -o Dir::Log::Planner=/dev/null -o DPkg::Options::=--log=/dev/null install -y --no-download"
+)
+
 
 @dataclass(frozen=True)
 class Result:
@@ -114,8 +120,7 @@ class _Attempt:
 
     def _install(self) -> None:
         if self._case.packages:
-            line = f"DEBIAN_FRONTEND=noninteractive apt-get install -y --no-download {' '.join(self._case.packages)}"
-            self._must_pass("packages", (line,))
+            self._must_pass("packages", (f"{INSTALL} {' '.join(self._case.packages)}",))
 
     def _do(self, part: str) -> None:
         self._must_pass(part, getattr(self._case, part))

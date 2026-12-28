@@ -1,0 +1,49 @@
+{
+  "id": "svc-sandbox-blocks-write",
+  "report": [
+    "{{app}} opens, but nothing I add is saved any more.",
+    "I made the {{app}} service safer with a guide from the web. Now adding something fails."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{data}} /opt/{{app}}",
+    "echo {{first}} > {{data}}/{{file}}",
+    "printf '%s\\n' '#!/usr/bin/python3' 'from http.server import BaseHTTPRequestHandler, HTTPServer' '' 'LIST = \"{{data}}/{{file}}\"' '' 'class App(BaseHTTPRequestHandler):' '    def do_GET(self):' '        self.answer(open(LIST, \"rb\").read())' '' '    def do_POST(self):' '        line = self.rfile.read(int(self.headers[\"Content-Length\"]))' '        with open(LIST, \"ab\") as file:' '            file.write(line + b\"\\n\")' '        self.answer(b\"saved\\n\")' '' '    def answer(self, text):' '        self.send_response(200)' '        self.end_headers()' '        self.wfile.write(text)' '' 'HTTPServer((\"\", {{port}}), App).serve_forever()' > /opt/{{app}}/app.py",
+    "chmod 755 /opt/{{app}}/app.py",
+    "printf '[Unit]\\nDescription={{app}} app\\n[Service]\\nExecStart=/opt/{{app}}/app.py\\nProtectSystem=strict\\nReadWritePaths={{data}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "sed -i 's#^ReadWritePaths=.*#ReadWritePaths={{wrong}}#' /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl restart {{app}}"
+  ],
+  "symptom": [
+    "! curl -sf --retry 5 --retry-delay 1 --retry-connrefused --max-time 20 -d {{new}} http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "sed -i 's#^ReadWritePaths=.*#ReadWritePaths={{data}}#' /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused --max-time 20 -d {{new}} http://127.0.0.1:{{port}}/",
+    "grep -qx {{new}} {{data}}/{{file}}",
+    "systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "test \"$(systemctl show --property=ProtectSystem --value {{app}})\" = strict",
+    "! systemctl show --property=ReadWritePaths --value {{app}} | tr ' ' '\\n' | grep -qx /",
+    "grep -qx {{first}} {{data}}/{{file}}",
+    "systemctl is-enabled --quiet {{app}}"
+  ],
+  "variants": [
+    {"app": "shopping-list", "data": "/srv/shopping", "file": "list.txt", "first": "eggs", "new": "bread", "port": "8310", "wrong": "/var/log"},
+    {"app": "guest-list", "data": "/var/lib/guest-list", "file": "guests.txt", "first": "Hana", "new": "Milo", "port": "8320", "wrong": "/var/cache"},
+    {"app": "logbook", "data": "/data/boat", "file": "logbook.csv", "first": "12.05/north-harbour", "new": "13.05/lighthouse", "port": "8330", "wrong": "/run"},
+    {"app": "work-orders", "data": "/srv/workshop/orders", "file": "open-orders", "first": "order-1001", "new": "order-1002", "port": "8340", "wrong": "/var/tmp"}
+  ]
+}

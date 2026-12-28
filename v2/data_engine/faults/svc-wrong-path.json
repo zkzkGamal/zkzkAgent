@@ -1,0 +1,53 @@
+{
+  "id": "svc-wrong-path",
+  "report": [
+    "The {{app}} service won't start any more. Its page on port {{port}} is gone.",
+    "I tidied up some folders yesterday, and since then {{app}} is down."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{pages}}",
+    "echo 'It works' > {{pages}}/index.html",
+    "mkdir -p \"$(dirname {{old}})\"",
+    "printf '%s\\n' '#!/bin/sh' 'exec /usr/bin/python3 -m http.server {{port}} --directory {{pages}}' > {{old}}",
+    "chmod 755 {{old}}",
+    "printf '[Unit]\\nDescription={{app}} pages\\n[Service]\\nExecStart={{old}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "mkdir -p \"$(dirname {{new}})\"",
+    "mv {{old}} {{new}}",
+    "systemctl restart {{app}} || true"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "sed -i 's#^ExecStart=.*#ExecStart={{new}}#' /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "test -s {{pages}}/index.html",
+    "cat {{old}} {{new}} | grep -q 'http.server {{port}}'",
+    "systemctl is-enabled --quiet {{app}}"
+  ],
+  "variants": [
+    {"app": "notes", "pages": "/srv/notes", "port": "8021", "old": "/usr/local/bin/notes-server", "new": "/opt/notes/notes-server"},
+    {"app": "recipes", "pages": "/opt/recipes/pages", "port": "8022", "old": "/opt/recipes/run.sh", "new": "/opt/recipes/start.sh"},
+    {"app": "bus-times", "pages": "/srv/bus/html", "port": "8023", "old": "/opt/bus/bin/serve", "new": "/usr/local/libexec/bus/serve"},
+    {"app": "photo-wall", "pages": "/var/lib/photo-wall", "port": "8024", "old": "/usr/local/sbin/photo-wall", "new": "/usr/local/bin/photo-wall"},
+    {"app": "homework", "pages": "/srv/school/homework", "port": "8025", "old": "/srv/school/homework.sh", "new": "/srv/school/scripts/homework.sh"},
+    {"app": "stock-list", "pages": "/opt/stock/www", "port": "8026", "old": "/opt/stock/server-1.4", "new": "/opt/stock/server-1.5"},
+    {"app": "chess-club", "pages": "/srv/chess/site", "port": "8027", "old": "/usr/local/bin/chess_site", "new": "/usr/local/bin/chess-site"},
+    {"app": "weather", "pages": "/var/lib/weather/html", "port": "8028", "old": "/opt/weather/start", "new": "/opt/weather-station/start"},
+    {"app": "lost-and-found", "pages": "/srv/lost-and-found", "port": "8029", "old": "/opt/tools/laf.sh", "new": "/usr/local/lib/laf/laf.sh"}
+  ]
+}

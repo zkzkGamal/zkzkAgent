@@ -1,0 +1,52 @@
+{
+  "id": "svc-missing-folder",
+  "report": [
+    "The {{app}} service stopped working after I cleaned up some folders.",
+    "{{app}} won't start. Its page on port {{port}} doesn't open."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl", "passwd"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "useradd --system --no-create-home --shell /usr/sbin/nologin {{user}}",
+    "mkdir -p {{pages}}",
+    "echo 'It works' > {{pages}}/index.html",
+    "install -d -o {{user}} -g {{user}} -m 750 {{folder}}",
+    "printf '[Unit]\\nDescription={{app}} pages\\n[Service]\\nUser={{user}}\\nWorkingDirectory={{folder}}\\nExecStartPre=/usr/bin/touch last-start\\nExecStart=/usr/bin/python3 -m http.server {{port}} --directory {{pages}}\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "systemctl stop {{app}}",
+    "rm -r {{folder}}",
+    "systemctl start {{app}} || true"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "install -d -o {{user}} -g {{user}} -m 750 {{folder}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "test \"$(systemctl show --property=User --value {{app}})\" = {{user}}",
+    "test -s {{pages}}/index.html",
+    "! find {{folder}} -maxdepth 0 -perm /002 | grep -q .",
+    "systemctl is-enabled --quiet {{app}}"
+  ],
+  "variants": [
+    {"app": "newsletter", "user": "newsletter", "folder": "/var/cache/newsletter", "pages": "/srv/newsletter", "port": "8031"},
+    {"app": "quiz", "user": "quizmaster", "folder": "/var/lib/quiz/work", "pages": "/opt/quiz/pages", "port": "8032"},
+    {"app": "floor-plan", "user": "plans", "folder": "/srv/plans/tmp", "pages": "/srv/plans/html", "port": "8033"},
+    {"app": "seed-shop", "user": "seeds", "folder": "/opt/seed-shop/run", "pages": "/opt/seed-shop/site", "port": "8034"},
+    {"app": "radio", "user": "radio", "folder": "/var/spool/radio", "pages": "/srv/radio", "port": "8035"},
+    {"app": "parking", "user": "parking", "folder": "/var/local/parking", "pages": "/usr/local/share/parking", "port": "8036"},
+    {"app": "choir", "user": "choir", "folder": "/srv/choir/uploads", "pages": "/srv/choir/www", "port": "8037"},
+    {"app": "tool-library", "user": "tools", "folder": "/var/lib/tool-library", "pages": "/opt/tool-library", "port": "8038"},
+    {"app": "allotment", "user": "garden", "folder": "/data/allotment/cache", "pages": "/data/allotment/pages", "port": "8039"}
+  ]
+}

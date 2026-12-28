@@ -1,0 +1,51 @@
+{
+  "id": "svc-missing-env-file",
+  "report": [
+    "{{app}} doesn't start. Its page should be on port {{port}}.",
+    "I tidied up the settings on this machine, and now the {{app}} service fails."
+  ],
+  "vm": "base",
+  "packages": ["python3", "curl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{pages}}",
+    "echo 'It works' > {{pages}}/index.html",
+    "mkdir -p \"$(dirname {{file}})\"",
+    "printf 'PORT={{port}}\\nPAGES={{pages}}\\n' > {{file}}",
+    "printf '[Unit]\\nDescription={{app}} pages\\n[Service]\\nEnvironmentFile={{file}}\\nExecStart=/usr/bin/python3 -m http.server $PORT --directory $PAGES\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/{{app}}.service",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{app}}"
+  ],
+  "inject": [
+    "mkdir -p \"$(dirname {{moved}})\"",
+    "mv {{file}} {{moved}}",
+    "systemctl restart {{app}} || true"
+  ],
+  "symptom": [
+    "! curl -sf -o /dev/null --retry 5 --retry-delay 1 --retry-connrefused --max-time 10 http://127.0.0.1:{{port}}/"
+  ],
+  "fix": [
+    "mv {{moved}} {{file}}",
+    "systemctl restart {{app}}"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "systemctl is-active --quiet {{app}}"
+  ],
+  "keep": [
+    "cat {{file}} {{moved}} | grep -qx 'PORT={{port}}'",
+    "test -s {{pages}}/index.html",
+    "systemctl is-enabled --quiet {{app}}"
+  ],
+  "variants": [
+    {"app": "lunch-menu", "pages": "/srv/lunch", "port": "8041", "file": "/etc/default/lunch-menu", "moved": "/etc/default/lunch-menu.old"},
+    {"app": "fleet", "pages": "/opt/fleet/html", "port": "8042", "file": "/etc/fleet/fleet.env", "moved": "/etc/fleet/fleet.env.bak"},
+    {"app": "library-search", "pages": "/srv/library", "port": "8043", "file": "/etc/library-search.conf", "moved": "/root/library-search.conf"},
+    {"app": "noticeboard", "pages": "/var/lib/noticeboard", "port": "8044", "file": "/opt/noticeboard/.env", "moved": "/opt/noticeboard/env.save"},
+    {"app": "tide-table", "pages": "/srv/tides/www", "port": "8045", "file": "/etc/default/tide-table", "moved": "/etc/default/tides"},
+    {"app": "workshop-plan", "pages": "/opt/workshop/plan", "port": "8046", "file": "/srv/workshop/settings", "moved": "/srv/workshop/settings.2025"},
+    {"app": "film-night", "pages": "/srv/film-night", "port": "8047", "file": "/etc/film-night/env", "moved": "/etc/film-night/env.disabled"},
+    {"app": "repair-cafe", "pages": "/var/www/repair-cafe", "port": "8048", "file": "/usr/local/etc/repair-cafe.env", "moved": "/usr/local/etc/old/repair-cafe.env"},
+    {"app": "club-news", "pages": "/srv/club/news", "port": "8049", "file": "/etc/club-news.env", "moved": "/etc/club-news.env.dpkg-old"}
+  ]
+}

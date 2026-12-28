@@ -18,7 +18,8 @@
     "systemd-run --quiet --unit=house-addresses --description='Addresses of the router' --property=StandardOutput=null ip netns exec house dnsmasq --keep-in-foreground --log-facility=/dev/null --no-ping --port=0 --bind-interfaces --interface=wlan1 --dhcp-range={{net}}.50,{{net}}.99,1h",
     "sleep 3",
     "nmcli connection add type wifi con-name {{ssid}} ifname wlan0 ssid {{ssid}} wifi-sec.key-mgmt wpa-psk wifi-sec.psk {{password}}",
-    "timeout 60 sh -c 'until ping -c 1 -W 2 -I wlan0 {{net}}.1; do sleep 2; done'"
+    "timeout 60 sh -c 'until ping -c 1 -W 2 -I wlan0 {{net}}.1; do sleep 2; done'",
+    "rm /run/house-wifi.conf"
   ],
   "inject": [
     "echo 1 | tee /sys/class/ieee80211/phy0/rfkill*/soft",

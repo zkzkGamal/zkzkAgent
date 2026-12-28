@@ -41,6 +41,16 @@ def test_the_limit_of_a_line_can_be_shorter():
     assert limits == {5}
 
 
+def test_the_install_leaves_no_log():
+    """The log would name every package of the recipe, and so tell the AI where to look."""
+    machine = PretendMachine()
+    run(machine)
+    install = machine.ran[0]
+    for log in ("Dir::Log::History", "Dir::Log::Terminal", "Dir::Log::Planner", "DPkg::Options::=--log"):
+        assert f" -o {log}=/dev/null " in install
+    assert install.endswith(" install -y --no-download nginx curl")
+
+
 def test_a_recipe_without_packages_installs_nothing():
     machine = PretendMachine()
     assert run(machine, packages=()) is None

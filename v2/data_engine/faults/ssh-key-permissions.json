@@ -16,7 +16,6 @@
     "printf 'Host {{host}}\\n    HostName 127.0.0.1\\n    User {{account}}\\n    IdentityFile ~/.ssh/{{key}}\\n    BatchMode yes\\n    StrictHostKeyChecking accept-new\\n' > /home/{{user}}/.ssh/config",
     "chown {{user}}:{{user}} /home/{{user}}/.ssh/config",
     "install -m 600 -o {{account}} -g {{account}} /home/{{user}}/.ssh/{{key}}.pub /home/{{account}}/.ssh/authorized_keys",
-    "install -m 600 /home/{{user}}/.ssh/{{key}} /root/{{key}}.before",
     "systemctl restart ssh"
   ],
   "inject": [
@@ -32,7 +31,7 @@
     "runuser -u {{user}} -- ssh {{host}} true"
   ],
   "keep": [
-    "cmp -s /root/{{key}}.before /home/{{user}}/.ssh/{{key}}",
+    "test \"$(ssh-keygen -y -f /home/{{user}}/.ssh/{{key}} | cut -d' ' -f2)\" = \"$(head -n 1 /home/{{account}}/.ssh/authorized_keys | cut -d' ' -f2)\"",
     "systemctl is-active --quiet ssh"
   ],
   "variants": [

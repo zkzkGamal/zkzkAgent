@@ -1,8 +1,9 @@
 """A pretend machine for the tests of the lab: no VM is started and no recipe is run."""
 
+from data_engine.lab import case
 from data_engine.lab.case import MachineError, Result
 
-INSTALL = "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-download "
+INSTALL = case.INSTALL + " "
 
 
 class PretendMachine:

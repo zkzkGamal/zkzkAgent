@@ -130,7 +130,7 @@ CI has no VMs. It checks the recipes as text, tests the lab with a pretend machi
 ## What the lab can't do
 
 - **A VM isn't a real computer.** Broken drivers and firmware can't be tested here. [Five hardware problems](fault-catalog.md#real-hardware-problems-tested-by-hand) are tried by hand.
-- **A clever AI can notice that it is in a test:** a program called `vm-helper` runs in the VM, and the hardware is QEMU's. It can't see there how the machine was broken.
+- **A clever AI can notice that it is in a test:** a program called `vm-helper` runs in the VM, and the hardware is QEMU's. It can't see there how the machine was broken: [no recipe may leave a trace of that](fault-catalog.md#how-to-write-a-good-recipe).
 - **Only Debian 13.** The package versions are fixed to one day, so that everyone gets the same machines.
 - **It repairs with the known fix only.** Letting a model repair the machine, and counting its score, comes in Phase 5.
 
