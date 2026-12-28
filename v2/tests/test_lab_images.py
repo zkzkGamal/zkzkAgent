@@ -47,7 +47,7 @@ def needs_the_internet(name):
     lines = images.build_lines(name)
     return [
         n for n, line in enumerate(lines)
-        if line.endswith(" update") or "apt-get" in line and " install " in line and "--no-download" not in line
+        if " update " in line or "apt-get" in line and " install " in line and "--no-download" not in line
     ]
 
 
@@ -116,7 +116,9 @@ def test_the_desktop_has_the_name_file_of_an_offline_computer():
 def test_the_package_lists_are_asked_for_once(name):
     """The versions of one moment. Afterwards it looks as if they came from Debian's normal servers."""
     lines = images.build_lines(name)
-    [update] = [n for n, line in enumerate(lines) if line.endswith(" update")]
+    [update] = [n for n, line in enumerate(lines) if " update " in line]
+    # without this, apt says that all is well when a server doesn't answer, and the build fails much later
+    assert lines[update].endswith(" update --error-on=any")
     fixed, normal = (next(n for n, line in enumerate(lines) if images._sources(which) in line) for which in ("fixed", "normal"))
     assert fixed < update == min(needs_the_internet(name)) and max(needs_the_internet(name)) < normal
 

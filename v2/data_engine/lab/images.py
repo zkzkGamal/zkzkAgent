@@ -162,7 +162,7 @@ def _no_cloud() -> tuple[str, ...]:
         # The package versions of one fixed time, the same for everyone
         "rm -rf /etc/apt/sources.list.d/debian.sources /etc/apt/mirrors",
         _write("/etc/apt/sources.list", _sources("fixed")),
-        f"{APT} update",
+        f"{APT} update --error-on=any",
     )
 
 
