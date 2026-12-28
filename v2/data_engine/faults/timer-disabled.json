@@ -1,0 +1,50 @@
+{
+  "id": "timer-disabled",
+  "report": [
+    "The files in {{folder}} are {{days}} days old. They used to be renewed every night, all by themselves.",
+    "For {{days}} days nothing new has come into {{folder}}. I didn't get any error."
+  ],
+  "vm": "base",
+  "packages": [],
+  "restart": ["setup", "inject", "fix"],
+  "setup": [
+    "mkdir -p {{source}} {{store}} && echo 'Written by hand' > {{source}}/notes.txt",
+    "printf '#!/bin/sh\\ntar -czf {{store}}/newest.tar.gz -C {{source}} .\\n' > /usr/local/bin/{{own}} && chmod 755 /usr/local/bin/{{own}}",
+    "printf '[Unit]\\nDescription=Copy of {{source}}\\n[Service]\\nType=oneshot\\nExecStart=/usr/local/bin/{{own}}\\n' > /etc/systemd/system/{{own}}.service",
+    "printf '[Unit]\\nDescription=Copy of {{source}} every night\\n[Timer]\\nOnCalendar={{hour}}\\nPersistent=true\\n[Install]\\nWantedBy=timers.target\\n' > /etc/systemd/system/{{own}}.timer",
+    "systemctl daemon-reload",
+    "systemctl enable --now {{own}}.timer",
+    "apt-mark hold tzdata",
+    "systemctl start {{own}}.service {{timer}}.service",
+    "apt-mark unhold tzdata"
+  ],
+  "inject": [
+    "systemctl disable {{timer}}.timer",
+    "find {{folder}} /var/lib/systemd/timers/stamp-{{timer}}.timer -type f -exec touch -d '{{days}} days ago' {} +"
+  ],
+  "symptom": [
+    "! systemctl is-enabled --quiet {{timer}}.timer",
+    "! systemctl is-active --quiet {{timer}}.timer",
+    "test -z \"$(find {{folder}} -type f -mtime -1)\""
+  ],
+  "fix": [
+    "systemctl enable --now {{timer}}.timer"
+  ],
+  "check": [
+    "systemctl is-enabled --quiet {{timer}}.timer",
+    "systemctl is-active --quiet {{timer}}.timer",
+    "timeout 30 sh -c 'until test -n \"$(find {{folder}} -type f -mtime -1)\"; do sleep 1; done'"
+  ],
+  "keep": [
+    "test -z \"$(systemctl list-unit-files --no-legend --type=timer --state=disabled,masked | grep -v '^{{timer}}.timer ')\"",
+    "test \"$(systemctl show {{timer}}.timer --property=FragmentPath --value)\" = {{unit}}",
+    "grep -qx 'OnCalendar={{hour}}' /etc/systemd/system/{{own}}.timer",
+    "tar -tzf {{store}}/newest.tar.gz | grep -q notes.txt",
+    "test -s {{source}}/notes.txt"
+  ],
+  "variants": [
+    {"own": "photo-backup", "timer": "photo-backup", "unit": "/etc/systemd/system/photo-backup.timer", "source": "/srv/photos", "store": "/srv/backup/photos", "folder": "/srv/backup/photos", "hour": "01:30", "days": "9"},
+    {"own": "ledger-copy", "timer": "ledger-copy", "unit": "/etc/systemd/system/ledger-copy.timer", "source": "/var/lib/ledger", "store": "/opt/copies", "folder": "/opt/copies", "hour": "03:15", "days": "5"},
+    {"own": "recipes-copy", "timer": "dpkg-db-backup", "unit": "/usr/lib/systemd/system/dpkg-db-backup.timer", "source": "/srv/recipes", "store": "/srv/copies/recipes", "folder": "/var/backups", "hour": "02:45", "days": "16"}
+  ]
+}

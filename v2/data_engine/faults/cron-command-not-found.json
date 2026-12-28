@@ -1,0 +1,51 @@
+{
+  "id": "cron-command-not-found",
+  "report": [
+    "{{tool}} works when I type it in a terminal, but my {{job}} job never gets anything done.",
+    "I made the first line in /etc/cron.d/{{job}} shorter, and now the job does nothing. By hand, {{tool}} still works."
+  ],
+  "vm": "base",
+  "packages": ["cron"],
+  "restart": [],
+  "setup": [
+    "useradd --system --shell /usr/sbin/nologin {{user}}",
+    "install -d -o {{user}} {{folder}}",
+    "printf '#!/bin/sh\\ndate > {{folder}}/newest\\n' > {{place}}/{{tool}} && chmod 755 {{place}}/{{tool}}",
+    "printf '* * * * * {{user}} {{place}}/{{tool}}\\n{{minute}} 4 * * * {{user}} find {{folder}} -name \"*.old\" -delete\\n' > /etc/cron.d/{{job}}",
+    "systemctl enable --now cron",
+    "timeout 75 sh -c 'until test -s {{folder}}/newest; do sleep 1; done'"
+  ],
+  "inject": [
+    "sed -i 's# {{place}}/{{tool}}$# {{tool}}#' /etc/cron.d/{{job}}",
+    "touch -d '{{days}} days ago' {{folder}}/newest"
+  ],
+  "symptom": [
+    "p=$(sed -n 's/^PATH=//p' /etc/cron.d/{{job}}); ! env -i PATH=${p:-/usr/bin:/bin} sh -c 'command -v \"$0\"' $(awk '/{{tool}}$/ {print $7}' /etc/cron.d/{{job}})",
+    "test -z \"$(find {{folder}} -name newest -mmin -5)\""
+  ],
+  "fix": [
+    "sed -i 's# {{tool}}$# {{place}}/{{tool}}#' /etc/cron.d/{{job}}"
+  ],
+  "check": [
+    "rm -f {{folder}}/newest; timeout $(( 70 - $(date +%-S) )) sh -c 'until test -s {{folder}}/newest; do sleep 1; done'",
+    "test \"$(stat -c %U {{folder}}/newest)\" = {{user}}"
+  ],
+  "keep": [
+    "grep -qE '^\\* \\* \\* \\* \\* +{{user}} .*{{tool}}' /etc/cron.d/{{job}}",
+    "grep -qxF '{{minute}} 4 * * * {{user}} find {{folder}} -name \"*.old\" -delete' /etc/cron.d/{{job}}",
+    "test -f {{place}}/{{tool}} && test -x {{place}}/{{tool}} && grep -qx 'date > {{folder}}/newest' {{place}}/{{tool}}",
+    "test -z \"$(find /usr/bin /usr/sbin -name {{tool}})\"",
+    "systemctl is-active --quiet cron"
+  ],
+  "variants": [
+    {"job": "stock", "tool": "count-stock", "place": "/usr/local/bin", "folder": "/srv/stock-lists", "user": "shop", "minute": "10", "days": "3"},
+    {"job": "weather", "tool": "read-weather", "place": "/usr/local/sbin", "folder": "/var/lib/weather", "user": "garden", "minute": "25", "days": "6"},
+    {"job": "bus-times", "tool": "get-bus-times", "place": "/usr/local/bin", "folder": "/srv/bus", "user": "display", "minute": "5", "days": "2"},
+    {"job": "meter", "tool": "read-meter", "place": "/usr/local/bin", "folder": "/var/lib/meter", "user": "energy", "minute": "50", "days": "8"},
+    {"job": "playlist", "tool": "mix-playlist", "place": "/usr/local/sbin", "folder": "/srv/radio/lists", "user": "radio", "minute": "15", "days": "4"},
+    {"job": "room-plan", "tool": "print-rooms", "place": "/usr/local/bin", "folder": "/srv/rooms", "user": "school", "minute": "40", "days": "5"},
+    {"job": "tides", "tool": "tide-table", "place": "/usr/local/sbin", "folder": "/var/lib/harbour/tides", "user": "harbour", "minute": "35", "days": "9"},
+    {"job": "scores", "tool": "collect-scores", "place": "/usr/local/bin", "folder": "/srv/club/scores", "user": "club", "minute": "20", "days": "7"},
+    {"job": "aquarium", "tool": "log-water", "place": "/usr/local/sbin", "folder": "/var/lib/aquarium", "user": "fish", "minute": "55", "days": "12"}
+  ]
+}

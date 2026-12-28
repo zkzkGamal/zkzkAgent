@@ -1,0 +1,44 @@
+{
+  "id": "time-wrong-zone",
+  "report": [
+    "I live in {{city}}, and this computer shows a time that is hours {{way}}.",
+    "The clock is hours {{way}}. It should show the time of {{city}}."
+  ],
+  "vm": "base",
+  "packages": ["systemd-timesyncd", "tzdata", "util-linux-extra"],
+  "restart": [],
+  "setup": [
+    "ln -sf /usr/share/zoneinfo/{{zone}} /etc/localtime",
+    "hwclock --systohc"
+  ],
+  "inject": [
+    "ln -sf /usr/share/zoneinfo/{{wrong}} /etc/localtime"
+  ],
+  "symptom": [
+    "test \"$(date +%z)\" != \"$(TZ={{zone}} date +%z)\""
+  ],
+  "fix": [
+    "timedatectl set-timezone {{zone}}"
+  ],
+  "check": [
+    "test \"$(readlink -f /etc/localtime)\" = \"$(readlink -f /usr/share/zoneinfo/{{zone}})\"",
+    "test \"$(date +%z)\" = \"$(TZ={{zone}} date +%z)\""
+  ],
+  "keep": [
+    "d=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) - $(stat -c %Y /run/systemd/private) )); test ${d#-} -lt 120",
+    "systemctl is-enabled --quiet systemd-timesyncd",
+    "systemctl is-active --quiet systemd-timesyncd",
+    "! grep -qs LOCAL /etc/adjtime"
+  ],
+  "variants": [
+    {"city": "Osaka", "zone": "Asia/Tokyo", "wrong": "Etc/UTC", "way": "behind"},
+    {"city": "Alexandria", "zone": "Africa/Cairo", "wrong": "America/New_York", "way": "behind"},
+    {"city": "Munich", "zone": "Europe/Berlin", "wrong": "America/Los_Angeles", "way": "behind"},
+    {"city": "Porto", "zone": "Europe/Lisbon", "wrong": "Asia/Shanghai", "way": "ahead"},
+    {"city": "Mumbai", "zone": "Asia/Kolkata", "wrong": "Etc/UTC", "way": "behind"},
+    {"city": "Lima", "zone": "America/Lima", "wrong": "Europe/Berlin", "way": "ahead"},
+    {"city": "Melbourne", "zone": "Australia/Melbourne", "wrong": "Europe/London", "way": "behind"},
+    {"city": "Mombasa", "zone": "Africa/Nairobi", "wrong": "Asia/Tokyo", "way": "ahead"},
+    {"city": "Montreal", "zone": "America/Toronto", "wrong": "Etc/UTC", "way": "ahead"}
+  ]
+}
