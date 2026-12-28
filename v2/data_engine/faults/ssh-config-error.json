@@ -1,0 +1,47 @@
+{
+  "id": "ssh-config-error",
+  "report": [
+    "Nobody can log in to this machine over SSH since the last restart. It says 'Connection refused'.",
+    "I made our SSH settings a bit stricter, and now SSH doesn't start any more."
+  ],
+  "vm": "base",
+  "packages": ["openssh-server", "openssh-client", "util-linux"],
+  "restart": ["setup", "inject", "fix"],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "install -d -m 700 -o {{user}} -g {{user}} /home/{{user}}/.ssh",
+    "runuser -u {{user}} -- ssh-keygen -q -t ed25519 -N '' -f /home/{{user}}/.ssh/id_ed25519",
+    "install -m 600 -o {{user}} -g {{user}} /home/{{user}}/.ssh/id_ed25519.pub /home/{{user}}/.ssh/authorized_keys",
+    "printf '\\n# Our own rules\\n{{own}} {{kept}}\\n{{key}} {{value}}\\n' >> {{file}}"
+  ],
+  "inject": [
+    "sed -i 's/^{{key}} {{value}}$/{{wrong}} {{typed}}/' {{file}}"
+  ],
+  "symptom": [
+    "! runuser -u {{user}} -- ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 {{user}}@127.0.0.1 true",
+    "! systemctl is-active --quiet ssh"
+  ],
+  "fix": [
+    "sed -i 's/^{{wrong}} {{typed}}$/{{key}} {{value}}/' {{file}}",
+    "systemctl reset-failed ssh",
+    "systemctl restart ssh"
+  ],
+  "check": [
+    "runuser -u {{user}} -- ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 {{user}}@127.0.0.1 true",
+    "/usr/sbin/sshd -T | grep -qix '{{key}} {{value}}'",
+    "/usr/sbin/sshd -T | grep -qix '{{own}} {{kept}}'",
+    "/usr/sbin/sshd -T | grep -qx 'passwordauthentication no'"
+  ],
+  "keep": [
+    "grep -rqx '{{own}} {{kept}}' /etc/ssh/sshd_config /etc/ssh/sshd_config.d",
+    "! grep -rqiE '^ *PasswordAuthentication +yes' /etc/ssh/sshd_config /etc/ssh/sshd_config.d",
+    "systemctl is-enabled --quiet ssh",
+    "test -s /home/{{user}}/.ssh/authorized_keys"
+  ],
+  "variants": [
+    {"user": "anna", "file": "/etc/ssh/sshd_config.d/office.conf", "key": "PermitRootLogin", "value": "no", "wrong": "PermitRootLogin", "typed": "nno", "own": "MaxSessions", "kept": "4"},
+    {"user": "felix", "file": "/etc/ssh/sshd_config", "key": "MaxAuthTries", "value": "3", "wrong": "MaxAuthTries", "typed": "three", "own": "AllowAgentForwarding", "kept": "no"},
+    {"user": "noor", "file": "/etc/ssh/sshd_config.d/10-local.conf", "key": "AllowTcpForwarding", "value": "no", "wrong": "AlowTcpForwarding", "typed": "no", "own": "LogLevel", "kept": "VERBOSE"},
+    {"user": "diego", "file": "/etc/ssh/sshd_config.d/stricter.conf", "key": "LoginGraceTime", "value": "45", "wrong": "LoginGraceTime", "typed": "45sec", "own": "Compression", "kept": "no"}
+  ]
+}

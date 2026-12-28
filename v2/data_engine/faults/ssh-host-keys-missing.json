@@ -1,0 +1,52 @@
+{
+  "id": "ssh-host-keys-missing",
+  "report": [
+    "This computer was copied to a new disk. Since then nobody can log in over SSH: 'Connection refused'.",
+    "The power went out, and now SSH doesn't start any more. The log says something about hostkeys."
+  ],
+  "vm": "base",
+  "packages": ["openssh-server", "openssh-client", "util-linux"],
+  "restart": ["setup", "inject", "fix"],
+  "setup": [
+    "useradd --create-home --shell /bin/bash {{user}}",
+    "install -d -m 700 -o {{user}} -g {{user}} /home/{{user}}/.ssh",
+    "runuser -u {{user}} -- ssh-keygen -q -t ed25519 -N '' -f /home/{{user}}/.ssh/id_ed25519",
+    "install -m 600 -o {{user}} -g {{user}} /home/{{user}}/.ssh/id_ed25519.pub /home/{{user}}/.ssh/authorized_keys",
+    "printf 'Port {{port}}\\n{{own}} {{kept}}\\n' > /etc/ssh/sshd_config.d/{{file}}.conf"
+  ],
+  "inject": [
+    "for f in /etc/ssh/ssh_host_*; do : > $f; done && find /etc/ssh -name 'ssh_host_*' -empty -{{then}}"
+  ],
+  "symptom": [
+    "! runuser -u {{user}} -- ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -p {{port}} {{user}}@127.0.0.1 true",
+    "! systemctl is-active --quiet ssh"
+  ],
+  "fix": [
+    "ssh-keygen -A",
+    "systemctl reset-failed ssh",
+    "systemctl restart ssh"
+  ],
+  "check": [
+    "runuser -u {{user}} -- ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -p {{port}} {{user}}@127.0.0.1 true",
+    "/usr/sbin/sshd -T | grep -qix '{{own}} {{kept}}'",
+    "/usr/sbin/sshd -T | grep -qx 'passwordauthentication no'"
+  ],
+  "keep": [
+    "grep -rqx '{{own}} {{kept}}' /etc/ssh/sshd_config /etc/ssh/sshd_config.d",
+    "! grep -rqiE '^ *PasswordAuthentication +yes' /etc/ssh/sshd_config /etc/ssh/sshd_config.d",
+    "systemctl is-enabled --quiet ssh",
+    "test -s /home/{{user}}/.ssh/authorized_keys",
+    "test -z \"$(find /etc/ssh -name 'ssh_host_*_key' -perm /077)\""
+  ],
+  "variants": [
+    {"user": "lena", "port": "22", "then": "delete", "own": "PermitRootLogin", "kept": "no", "file": "office"},
+    {"user": "marek", "port": "2222", "then": "print", "own": "MaxAuthTries", "kept": "4", "file": "10-local"},
+    {"user": "aisha", "port": "2200", "then": "delete", "own": "X11Forwarding", "kept": "no", "file": "home"},
+    {"user": "tim", "port": "22", "then": "print", "own": "AllowTcpForwarding", "kept": "no", "file": "own-rules"},
+    {"user": "chiara", "port": "8022", "then": "delete", "own": "LogLevel", "kept": "VERBOSE", "file": "99-server"},
+    {"user": "kofi", "port": "2022", "then": "print", "own": "MaxSessions", "kept": "3", "file": "lab"},
+    {"user": "hanna", "port": "22", "then": "delete", "own": "LoginGraceTime", "kept": "30", "file": "school"},
+    {"user": "emre", "port": "10022", "then": "print", "own": "PermitRootLogin", "kept": "no", "file": "stricter"},
+    {"user": "vera", "port": "4022", "then": "delete", "own": "AllowAgentForwarding", "kept": "no", "file": "workshop"}
+  ]
+}

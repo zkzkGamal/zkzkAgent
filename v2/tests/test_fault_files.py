@@ -1,5 +1,6 @@
 """v2/data_engine/faults: every fault file is valid text. Nothing is run: only Phase 4's VMs can show that it works."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -30,3 +31,12 @@ def test_every_file_uses_its_variants():
     for file in FILES:
         scenes = [(case.setup, case.inject) for case in filled(file)]
         assert len(set(scenes)) == len(scenes), file.name
+
+
+def test_no_file_asks_about_several_services_at_once():
+    """`systemctl is-enabled a b` already says yes when only one of them is. What it prints, inside $( ), names them all."""
+    several = re.compile(r"(?<!\$\()systemctl (-\S+ )*is-(enabled|active|failed)( -\S+)*( (?!-)[\w@.:{}-]+){2}")
+    for file in FILES:
+        fault = parse_fault(file.read_text(encoding="utf-8"))
+        for line in (*fault.setup, *fault.inject, *fault.symptom, *fault.fix, *fault.check, *fault.keep):
+            assert not several.search(line), f"{file.name}: {line}"
