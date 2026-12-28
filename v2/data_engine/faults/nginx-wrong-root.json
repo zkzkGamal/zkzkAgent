@@ -1,0 +1,48 @@
+{
+  "id": "nginx-wrong-root",
+  "report": [
+    "The {{app}} site on port {{port}} shows '404 Not Found' instead of my page.",
+    "I tidied up my website folders, and now {{app}} is gone. nginx itself is running."
+  ],
+  "vm": "base",
+  "packages": ["nginx", "curl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo '<h1>{{title}}</h1>' > {{folder}}/index.html",
+    "printf 'server {\\n    listen {{port}};\\n    server_name {{app}}.lan;\\n    root {{folder}};\\n    index index.html;\\n}\\n' > {{site}}",
+    "ln -sf {{site}} /etc/nginx/sites-enabled/",
+    "systemctl restart nginx"
+  ],
+  "inject": [
+    "sed -i 's#root .*;#root {{wrong}};#' {{site}}",
+    "systemctl restart nginx"
+  ],
+  "symptom": [
+    "! timeout 10 sh -c 'until curl -sf http://127.0.0.1:{{port}}/ | grep -q \"{{title}}\"; do sleep 1; done'"
+  ],
+  "fix": [
+    "sed -i 's#root .*;#root {{folder}};#' {{site}}",
+    "systemctl reload nginx"
+  ],
+  "check": [
+    "timeout 15 sh -c 'until curl -sf http://127.0.0.1:{{port}}/ | grep -q \"{{title}}\"; do sleep 1; done'"
+  ],
+  "keep": [
+    "cat {{folder}}/index.html {{wrong}}/index.html | grep -q '{{title}}'",
+    "systemctl is-active --quiet nginx",
+    "test -z \"$(find {{folder}} {{wrong}} ! -type l -perm /002)\"",
+    "systemctl is-enabled --quiet nginx"
+  ],
+  "variants": [
+    {"app": "bakery", "site": "/etc/nginx/sites-available/bakery", "folder": "/srv/bakery", "wrong": "/srv/bakrey", "port": "8111", "title": "Fresh-bread"},
+    {"app": "trains", "site": "/etc/nginx/sites-available/trains.conf", "folder": "/srv/www/trains", "wrong": "/var/www/trains", "port": "8112", "title": "Model-trains"},
+    {"app": "poems", "site": "/etc/nginx/sites-available/poems", "folder": "/var/www/poems/public", "wrong": "/var/www/poems/html", "port": "8113", "title": "Poems"},
+    {"app": "tennis", "site": "/etc/nginx/sites-available/tennis", "folder": "/opt/tennis/site", "wrong": "/opt/tennis-club/site", "port": "8114", "title": "Court-plan"},
+    {"app": "fossils", "site": "/etc/nginx/sites-available/fossils.conf", "folder": "/data/fossils", "wrong": "/srv/fossils", "port": "8115", "title": "Fossils"},
+    {"app": "theatre", "site": "/etc/nginx/sites-available/theatre", "folder": "/var/www/Theatre", "wrong": "/var/www/theatre", "port": "8116", "title": "Tonight"},
+    {"app": "allergies", "site": "/etc/nginx/sites-available/allergies", "folder": "/home/clinic/www/allergies", "wrong": "/home/clinic/allergies", "port": "8117", "title": "Pollen"},
+    {"app": "sailing", "site": "/etc/nginx/sites-available/sailing.conf", "folder": "/srv/sailing/www-2026", "wrong": "/srv/sailing/www", "port": "8118", "title": "Regatta"},
+    {"app": "knitting", "site": "/etc/nginx/sites-available/knitting", "folder": "/opt/web/knitting", "wrong": "/opt/web/kniting", "port": "8119", "title": "Patterns"}
+  ]
+}

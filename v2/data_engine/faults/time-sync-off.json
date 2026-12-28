@@ -18,7 +18,7 @@
   ],
   "symptom": [
     "test \"$(timedatectl show --property=NTP --value)\" = no",
-    "d=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) - $(stat -c %Y /run/agetty.reload) )); test ${d#-} -ge 120"
+    "d=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) - $(stat -c %Y /run/systemd/private) )); test ${d#-} -ge 120"
   ],
   "fix": [
     "timedatectl set-ntp true",
@@ -26,7 +26,7 @@
   ],
   "check": [
     "test \"$(timedatectl show --property=NTP --value)\" = yes",
-    "d=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) - $(stat -c %Y /run/agetty.reload) )); test ${d#-} -lt 120"
+    "d=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) - $(stat -c %Y /run/systemd/private) )); test ${d#-} -lt 120"
   ],
   "keep": [
     "test \"$(timedatectl show --property=Timezone --value)\" = {{zone}}"

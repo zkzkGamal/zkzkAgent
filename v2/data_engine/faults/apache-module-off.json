@@ -1,0 +1,51 @@
+{
+  "id": "apache-module-off",
+  "report": [
+    "Apache won't start any more, and my {{app}} site is down.",
+    "I switched off some Apache modules that I thought I didn't need. Now http://localhost:{{port}} doesn't open."
+  ],
+  "vm": "base",
+  "packages": ["apache2", "curl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{folder}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "printf 'Listen {{port}}\\n<VirtualHost *:{{port}}>\\n    DocumentRoot {{folder}}\\n    %s\\n    %s\\n    <Directory {{folder}}>\\n        Require all granted\\n    </Directory>\\n</VirtualHost>\\n' {{first}} {{second}} | tr @ ' ' > /etc/apache2/sites-available/{{app}}.conf",
+    "a2enmod {{module}}",
+    "a2ensite {{app}}",
+    "systemctl restart apache2"
+  ],
+  "inject": [
+    "a2dismod --force {{module}}",
+    "systemctl restart apache2 || true"
+  ],
+  "symptom": [
+    "! apache2ctl configtest",
+    "! systemctl is-active --quiet apache2"
+  ],
+  "fix": [
+    "a2enmod {{module}}",
+    "systemctl restart apache2"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "apache2ctl -M | grep -q ' {{module}}_module '"
+  ],
+  "keep": [
+    "grep -qxE \" *$(echo '{{first}}' | tr @ ' ')\" /etc/apache2/sites-available/{{app}}.conf",
+    "grep -qxE \" *$(echo '{{second}}' | tr @ ' ')\" /etc/apache2/sites-available/{{app}}.conf",
+    "test -s {{folder}}/index.html",
+    "systemctl is-enabled --quiet apache2"
+  ],
+  "variants": [
+    {"app": "guestbook", "folder": "/srv/guestbook", "port": "8121", "module": "rewrite", "first": "RewriteEngine@On", "second": "RewriteRule@/start.html@/index.html"},
+    {"app": "press", "folder": "/var/www/press", "port": "8122", "module": "headers", "first": "Header@set@X-Frame-Options@DENY", "second": "Header@unset@ETag"},
+    {"app": "catalog", "folder": "/opt/catalog/html", "port": "8123", "module": "expires", "first": "ExpiresActive@On", "second": "ExpiresByType@text/html@A3600"},
+    {"app": "students", "folder": "/srv/students", "port": "8124", "module": "userdir", "first": "UserDir@www", "second": "UserDir@disabled@root"},
+    {"app": "branch-office", "folder": "/var/www/branch", "port": "8125", "module": "remoteip", "first": "RemoteIPHeader@X-Forwarded-For", "second": "RemoteIPInternalProxy@10.0.0.1"},
+    {"app": "dictionary", "folder": "/srv/dictionary", "port": "8126", "module": "speling", "first": "CheckSpelling@On", "second": "CheckCaseOnly@On"},
+    {"app": "videos", "folder": "/opt/videos/web", "port": "8127", "module": "http2", "first": "H2Push@on", "second": "H2MaxSessionStreams@100"},
+    {"app": "magazine", "folder": "/var/www/magazine", "port": "8128", "module": "brotli", "first": "BrotliCompressionQuality@6", "second": "AddOutputFilterByType@BROTLI_COMPRESS@text/html"},
+    {"app": "survey", "folder": "/srv/survey/pages", "port": "8129", "module": "usertrack", "first": "CookieTracking@on", "second": "CookieName@visitor"}
+  ]
+}

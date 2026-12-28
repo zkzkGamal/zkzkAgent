@@ -106,7 +106,8 @@ Build:
 - [ ] Small things from the final review, for later: control codes from a VM can reach the terminal (`live.py`, the last line of an error); `check` refuses every path if the program that started it ignores SIGCHLD; a deeply nested answer from a VM ends the whole run
 - [x] Zkaria: review and merge the first pull request, with the lab and the 22 recipes
 - [ ] Write and test the other 78, one category at a time. The 19 benchmark types among them need 6 with 4 variants and 13 with 3, so the benchmark has exactly 100 cases
-  - [x] Services: 9 recipes, 2 of them benchmark types with 4 variants. Left for the other categories: 4 with 4 and 13 with 3
+  - [x] Services: 9 recipes, 2 of them benchmark types with 4 variants
+  - [x] Web servers: 5 recipes, 1 of them a benchmark type with 3 variants. Left for the other categories: 4 with 4 and 12 with 3
 - [x] Test the read-only rules of the 17 programs that Debian's image doesn't have (140 commands, no usage error, none starts a service): `apache2ctl` `aplay` `crontab` `getfacl` `iw` `lsof` `lsusb` `lvs` `nft` `nginx` `nmcli` `pactl` `pvs` `rfkill` `ufw` `vgs` `wpctl` (Phase 3 Task 10)
 - [x] Check whether `wpctl` and `pactl` start a stopped sound service, as `resolvectl` did with DNS. They do, so they run only while it is running (Phase 3 final review)
 - [x] Check that `linux-ai` doesn't hang when a network disk is gone. The safety check did; now it gives up after 10 seconds (Phase 3 final review)

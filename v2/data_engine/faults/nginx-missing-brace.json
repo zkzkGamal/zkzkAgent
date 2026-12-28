@@ -1,0 +1,55 @@
+{
+  "id": "nginx-missing-brace",
+  "report": [
+    "nginx won't start since I added a section to the {{app}} site.",
+    "Both my websites are down, the one on port {{port}} and the one on port {{other_port}}."
+  ],
+  "vm": "base",
+  "packages": ["nginx", "curl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{folder}}/{{list}} /srv/{{other}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "echo 'Read me' > {{folder}}/{{list}}/notes.txt",
+    "echo 'Hello from {{other}}' > /srv/{{other}}/index.html",
+    "printf 'server {\\n    listen {{port}};\\n    root {{folder}};\\n    access_log off;\\n\\n    location /{{list}}/ {\\n        autoindex on;\\n    }\\n\\n    location /{{closed}}/ {\\n        return 410;\\n    }\\n}\\n' > /etc/nginx/sites-available/{{app}}",
+    "printf 'server {\\n    listen {{other_port}};\\n    root /srv/{{other}};\\n    access_log off;\\n}\\n' > /etc/nginx/sites-available/{{other}}",
+    "ln -sf /etc/nginx/sites-available/{{app}} /etc/nginx/sites-available/{{other}} /etc/nginx/sites-enabled/",
+    "systemctl restart nginx"
+  ],
+  "inject": [
+    "sed -i '{{line}}d' /etc/nginx/sites-available/{{app}}",
+    "systemctl restart nginx || true"
+  ],
+  "symptom": [
+    "! nginx -t",
+    "! systemctl is-active --quiet nginx"
+  ],
+  "fix": [
+    "sed -i '{{before}}a }' /etc/nginx/sites-available/{{app}}",
+    "systemctl restart nginx"
+  ],
+  "check": [
+    "nginx -t",
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/ | grep -q 'It works'",
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{port}}/{{list}}/ | grep -q 'notes.txt'",
+    "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:{{port}}/{{closed}}/ | grep -qx 410",
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused http://127.0.0.1:{{other_port}}/ | grep -q 'Hello from {{other}}'"
+  ],
+  "keep": [
+    "test -s {{folder}}/index.html",
+    "grep -q 'listen {{other_port}};' /etc/nginx/sites-available/{{other}}",
+    "systemctl is-enabled --quiet nginx"
+  ],
+  "variants": [
+    {"app": "gallery", "folder": "/srv/gallery", "port": "8101", "list": "pictures", "closed": "old", "other": "blog", "other_port": "8201", "line": "8", "before": "7"},
+    {"app": "handouts", "folder": "/var/www/handouts", "port": "8102", "list": "downloads", "closed": "drafts", "other": "timetable", "other_port": "8202", "line": "12", "before": "11"},
+    {"app": "museum", "folder": "/srv/museum/site", "port": "8103", "list": "maps", "closed": "shop", "other": "guides", "other_port": "8203", "line": "13", "before": "12"},
+    {"app": "garden", "folder": "/opt/garden/www", "port": "8104", "list": "seeds", "closed": "2019", "other": "weather", "other_port": "8204", "line": "8", "before": "7"},
+    {"app": "band", "folder": "/srv/band", "port": "8105", "list": "songs", "closed": "tickets", "other": "fans", "other_port": "8205", "line": "13", "before": "12"},
+    {"app": "clinic", "folder": "/var/www/clinic/html", "port": "8106", "list": "forms", "closed": "intern", "other": "opening-hours", "other_port": "8206", "line": "12", "before": "11"},
+    {"app": "robotics", "folder": "/opt/robotics/pages", "port": "8107", "list": "manuals", "closed": "beta", "other": "contest", "other_port": "8207", "line": "8", "before": "7"},
+    {"app": "cookbook", "folder": "/srv/cookbook", "port": "8108", "list": "recipes", "closed": "archive", "other": "market", "other_port": "8208", "line": "13", "before": "12"},
+    {"app": "cycling", "folder": "/home/cycling/www", "port": "8109", "list": "routes", "closed": "forum", "other": "repairs", "other_port": "8209", "line": "12", "before": "11"}
+  ]
+}

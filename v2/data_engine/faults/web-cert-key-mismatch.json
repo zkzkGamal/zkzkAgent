@@ -1,0 +1,54 @@
+{
+  "id": "web-cert-key-mismatch",
+  "report": [
+    "nginx won't start since I worked on the certificates of {{name}}.",
+    "https://{{name}}:{{port}} is down. I only changed which key it uses."
+  ],
+  "vm": "base",
+  "packages": ["nginx", "curl", "openssl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{folder}} {{keys}}",
+    "echo 'It works' > {{folder}}/index.html",
+    "echo '127.0.0.1 {{name}}' >> /etc/hosts",
+    "umask 077; for key in {{right}} {{wrong}} {{spare}}; do openssl genpkey -quiet -algorithm RSA -out {{keys}}/$key; done",
+    "openssl req -x509 -key {{keys}}/{{right}} -set_serial 0x{{serial}} -subj /CN={{name}} -addext subjectAltName=DNS:{{name}} -days 365 -out {{cert}}",
+    "printf 'server {\\n    listen {{port}} ssl;\\n    server_name {{name}};\\n    root {{folder}};\\n    ssl_certificate {{cert}};\\n    ssl_certificate_key {{keys}}/{{right}};\\n}\\n' > /etc/nginx/sites-available/{{site}}",
+    "ln -sf /etc/nginx/sites-available/{{site}} /etc/nginx/sites-enabled/",
+    "systemctl restart nginx"
+  ],
+  "inject": [
+    "sed -i 's#{{keys}}/{{right}};#{{keys}}/{{wrong}};#' /etc/nginx/sites-available/{{site}}",
+    "systemctl restart nginx || true"
+  ],
+  "symptom": [
+    "! nginx -t",
+    "! systemctl is-active --quiet nginx"
+  ],
+  "fix": [
+    "sed -i 's#{{keys}}/{{wrong}};#{{keys}}/{{right}};#' /etc/nginx/sites-available/{{site}}",
+    "systemctl restart nginx"
+  ],
+  "check": [
+    "nginx -t",
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused --cacert <(openssl s_client -connect 127.0.0.1:{{port}} -servername {{name}} < /dev/null 2> /dev/null | openssl x509) https://{{name}}:{{port}}/ | grep -q 'It works'",
+    "openssl s_client -connect 127.0.0.1:{{port}} -servername {{name}} < /dev/null 2> /dev/null | openssl x509 -noout -serial | grep -qx 'serial={{serial}}'"
+  ],
+  "keep": [
+    "openssl x509 -in {{cert}} -noout -serial | grep -qx 'serial={{serial}}'",
+    "test \"$(for file in $(find {{keys}} -type f); do openssl pkey -in $file -pubout | sed -n 4p; done | sort -u | wc -l)\" -ge 3",
+    "test -z \"$(find {{keys}} -type f -name '*key*' -perm /004)\"",
+    "systemctl is-enabled --quiet nginx"
+  ],
+  "variants": [
+    {"name": "shop.lan", "port": "8444", "site": "shop", "folder": "/srv/shop", "cert": "/etc/ssl/certs/shop.crt", "keys": "/etc/ssl/private", "right": "shop-2025.key", "wrong": "shop-2026.key", "spare": "shop-2024.key", "serial": "5A31F0"},
+    {"name": "mail.home.arpa", "port": "8445", "site": "mail.conf", "folder": "/var/www/mail", "cert": "/etc/nginx/tls/mail.pem", "keys": "/etc/nginx/tls", "right": "key-b.pem", "wrong": "key-a.pem", "spare": "key-c.pem", "serial": "41C7D2"},
+    {"name": "radio.example", "port": "8446", "site": "radio", "folder": "/opt/radio/www", "cert": "/etc/ssl/radio/fullchain.pem", "keys": "/etc/ssl/radio", "right": "privkey2.pem", "wrong": "privkey3.pem", "spare": "privkey1.pem", "serial": "2BE904"},
+    {"name": "school.lan", "port": "9444", "site": "school", "folder": "/srv/school/web", "cert": "/etc/ssl/certs/school.pem", "keys": "/etc/ssl/private", "right": "server-old.key", "wrong": "server.key", "spare": "server-new.key", "serial": "63D85E"},
+    {"name": "files.home.arpa", "port": "9445", "site": "files.conf", "folder": "/srv/files/site", "cert": "/srv/files/tls/cert.pem", "keys": "/srv/files/tls", "right": "key.pem", "wrong": "key-copy.pem", "spare": "key.bak.pem", "serial": "1F60AB"},
+    {"name": "cinema.example", "port": "9446", "site": "cinema", "folder": "/var/www/cinema", "cert": "/etc/ssl/certs/cinema.crt", "keys": "/etc/ssl/keys", "right": "march.key", "wrong": "january.key", "spare": "june.key", "serial": "7702CE"},
+    {"name": "notes.lan", "port": "4443", "site": "notes", "folder": "/opt/notes/html", "cert": "/opt/notes/certs/notes.crt", "keys": "/opt/notes/certs", "right": "notes.key", "wrong": "wiki.key", "spare": "chat.key", "serial": "38E1B9"},
+    {"name": "orchard.example", "port": "4444", "site": "orchard.conf", "folder": "/srv/orchard", "cert": "/etc/pki/orchard/site.crt", "keys": "/etc/pki/orchard", "right": "site.key.1", "wrong": "site.key", "spare": "site.key.2", "serial": "4D09F6"},
+    {"name": "intranet.lan", "port": "4445", "site": "intranet", "folder": "/srv/intranet/public", "cert": "/etc/nginx/ssl/intranet.crt", "keys": "/etc/nginx/ssl", "right": "intranet-rsa.key", "wrong": "default.key", "spare": "backup.key", "serial": "56AA13"}
+  ]
+}

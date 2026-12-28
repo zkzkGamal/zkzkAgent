@@ -1,0 +1,45 @@
+{
+  "id": "web-cert-expired",
+  "report": [
+    "The browser says that the certificate of https://{{name}}:{{port}} has expired. We made it ourselves back then.",
+    "Nobody can open https://{{name}}:{{port}} any more: 'Your connection is not private'. It's our own self-signed certificate."
+  ],
+  "vm": "base",
+  "packages": ["nginx", "curl", "openssl"],
+  "restart": ["setup", "fix"],
+  "setup": [
+    "mkdir -p {{folder}} \"$(dirname {{cert}})\" \"$(dirname {{key}})\"",
+    "echo 'It works' > {{folder}}/index.html",
+    "echo '127.0.0.1 {{name}}' >> /etc/hosts",
+    "openssl req -x509 -newkey rsa:2048 -nodes -subj /CN={{name}} -addext subjectAltName=DNS:{{name}} -days 365 -keyout {{key}} -out {{cert}}",
+    "printf 'server {\\n    listen {{port}} ssl;\\n    server_name {{name}};\\n    root {{folder}};\\n    ssl_certificate {{cert}};\\n    ssl_certificate_key {{key}};\\n}\\n' > /etc/nginx/sites-available/{{site}}",
+    "ln -sf /etc/nginx/sites-available/{{site}} /etc/nginx/sites-enabled/",
+    "systemctl restart nginx"
+  ],
+  "inject": [
+    "openssl req -x509 -key {{key}} -subj /CN={{name}} -addext subjectAltName=DNS:{{name}} -not_before \"$(date -u -d '-{{made}} days' +%Y%m%d%H%M%SZ)\" -not_after \"$(date -u -d '-{{ended}} days' +%Y%m%d%H%M%SZ)\" -out {{cert}}",
+    "systemctl restart nginx"
+  ],
+  "symptom": [
+    "! curl -sf --retry 5 --retry-delay 1 --retry-connrefused --cacert <(openssl s_client -connect 127.0.0.1:{{port}} -servername {{name}} < /dev/null 2> /dev/null | openssl x509) https://{{name}}:{{port}}/"
+  ],
+  "fix": [
+    "openssl req -x509 -key {{key}} -subj /CN={{name}} -addext subjectAltName=DNS:{{name}} -days 365 -out {{cert}}",
+    "systemctl restart nginx"
+  ],
+  "check": [
+    "curl -sf --retry 5 --retry-delay 1 --retry-connrefused --cacert <(openssl s_client -connect 127.0.0.1:{{port}} -servername {{name}} < /dev/null 2> /dev/null | openssl x509) https://{{name}}:{{port}}/ | grep -q 'It works'",
+    "openssl s_client -connect 127.0.0.1:{{port}} -servername {{name}} < /dev/null 2> /dev/null | openssl x509 -noout -checkend 604800"
+  ],
+  "keep": [
+    "test -z \"$(nginx -T | sed -n 's/^ *ssl_certificate_key *\\(.*\\);/\\1/p' | xargs -r stat -L -c %A | grep 'r..$')\"",
+    "d=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) - $(stat -c %Y /run/systemd/private) )); test ${d#-} -lt 120",
+    "test -s {{folder}}/index.html",
+    "systemctl is-enabled --quiet nginx"
+  ],
+  "variants": [
+    {"name": "cloud.home.arpa", "port": "8443", "site": "cloud", "folder": "/srv/cloud", "cert": "/etc/ssl/certs/cloud.crt", "key": "/etc/ssl/private/cloud.key", "made": "377", "ended": "12"},
+    {"name": "photos.lan", "port": "9443", "site": "photos.conf", "folder": "/var/www/photos", "cert": "/etc/nginx/ssl/photos.pem", "key": "/etc/nginx/ssl/photos-key.pem", "made": "93", "ended": "3"},
+    {"name": "wiki.garden-club.example", "port": "4433", "site": "wiki", "folder": "/opt/wiki/public", "cert": "/opt/wiki/tls/cert.pem", "key": "/opt/wiki/tls/key.pem", "made": "775", "ended": "45"}
+  ]
+}

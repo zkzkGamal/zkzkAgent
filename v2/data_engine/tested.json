@@ -1,13 +1,16 @@
 {
   "access-script-not-executable": {"recipe": "20a5775dc1fba9fa3d8eb8692408d09fd0b549018747a5b7b220890cc4ee7f34", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "access-wrong-owner": {"recipe": "71f83c8dd8680fdb4237362ba3798532e772294eee44789bc7748cec3a9715ef", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
+  "apache-module-off": {"recipe": "4dc3d10f607d3aabf24dd44e0bbe43cdea0f7657d8c55be4bc1884f5cd1d45d8", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "cron-file-ignored": {"recipe": "c3d1afe0ed514c3150b607a9b8040f5536a0b3e3e0ab4b4a5827348b7c21ce48", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "disk-dying": {"recipe": "3495518de8c27513a5583fbc5fef96f3d85f97762739ffbbaeb0ec0b35cabba3", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "disk-full-log": {"recipe": "a133240ed438c2a20930cde68d50d0920ebe107fd43dc2d87f9db25e66780f93", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "dns-resolv-missing": {"recipe": "2a611b3389f1c34205ad177f52ee2a70cde027cedcdfa140fb62ca8b190bbd31", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "net-site-is-down": {"recipe": "fc2827f652f8aec3d1000ca8815ef1508302964270e0356ae5bb8bbc03102981", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "nginx-app-unreachable": {"recipe": "7c70873e38455b5e0b420da26374453b0060310d1356cdb2c89169c13ef78966", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
+  "nginx-missing-brace": {"recipe": "d12f3bffee67d2474965169ac20bacc4332e6fbad1a96315cd2bc062f415decb", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "nginx-missing-semicolon": {"recipe": "72dfa693d7891ac4e932f90f575e9c84cf29fe47810ad2ea538ad706dab0fb55", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
+  "nginx-wrong-root": {"recipe": "98e6bf52787bdb74fdcc1915e90a7ff9e060d06aa1c35adeaee5fe340a304b58", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "pkg-dpkg-interrupted": {"recipe": "ea4a9107901880d103faf9cfde534f8981771e49542008c0fed0906186a2b693", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "pkg-lock-held": {"recipe": "ee4943cd0403018f62d38bd5c738fdfd3ce645f7df963d34ae6d323bb02c3a27", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "res-runaway-process": {"recipe": "735389579e9e3a94154b92d199f14a4ba7e541e72b7a92c183e5ada678613f7e", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
@@ -27,7 +30,9 @@
   "svc-port-in-use": {"recipe": "3380828ef6821a2607c044ee43b4fad38071c1e77c9be218d1e642951fdf3414", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "svc-sandbox-blocks-write": {"recipe": "d02baa565c0dbe46e93b891999298588446e55cc2fd607ca4827a98cf599f549", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "svc-wrong-path": {"recipe": "5256ce68dd9a9e0114c2147a8bf4c6ae107ce7b246e48b56c6b1180a546c1ef3", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
-  "time-sync-off": {"recipe": "e0038b137ef82cb0523608e85c2396619f5a02386f3e48d4f656595d136381df", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
+  "time-sync-off": {"recipe": "bd22b5a7b804af1a8a72bc4d6315fd757db1b88031bc4e031185ba643ed756e0", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
+  "web-cert-expired": {"recipe": "10834251c8a6914c3cb8cdfa02936c81cb1c325ce84eb64475ed7dcbb7a883de", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
+  "web-cert-key-mismatch": {"recipe": "2d3607ca127a22cc3306bab99e6aa20178f907a9f56688759cf76723ebc19d0a", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "wifi-switched-off": {"recipe": "7dcd32a7afbd9755cfeeb56827d0308d4c697d974144382726a166c9bcb8575f", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"},
   "wifi-wrong-password": {"recipe": "77eefbf0021ed71f5686fa654e55599489b671db51f37418cd3034682e644317", "image": "20261217-2695", "packages": "20261217T214141Z, 20261217T215932Z"}
 }
